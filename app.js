@@ -456,7 +456,7 @@ function state(s, t = '') {
 function hints() {
   const auto = istOR(cfg.key) || istClaude(cfg.key), n = istOR(cfg.key) ? 'OpenRouter' : istClaude(cfg.key) ? 'Claude' : 'Mistral';
   $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal, auch von mehreren Rezepten.' : 'Bis zu 10 Bilder auf einmal.');
-  $('kiAn').hidden = auto; $('bCl').hidden = !!cfg.key; $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
+  $('kiAn').hidden = auto; $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
   $('kiS').textContent = !cfg.key ? 'Noch nicht eingerichtet. Mit einem kostenlosen Konto bei OpenRouter liest die App Bilder und Videos von selbst.' : auto ? `Eingerichtet, gelesen wird mit ${n}.` : 'Eingerichtet mit Mistral. Dort ist inzwischen ein Guthaben nötig, OpenRouter ist kostenlos.';
   $('kiB').textContent = istOR(cfg.key) ? 'Neu verbinden' : 'Mit OpenRouter verbinden'; $('kiB').classList.toggle('main', !auto);
 }
