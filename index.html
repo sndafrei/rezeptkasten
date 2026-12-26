@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rezeptkasten</title>
-<meta name="description" content="Rezepte aus Screenshots, Videos und Links sammeln, gemeinsam in OneDrive.">
+<meta name="description" content="Rezepte aus Screenshots, Videos und Links sammeln, gemeinsam zu zweit.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self' https: data: blob:; object-src 'none'; base-uri 'none'">
 <meta name="theme-color" content="#ffd23f">
@@ -158,13 +158,16 @@ dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weig
 <dialog id="del" aria-labelledby="delH" style="width:min(440px,calc(100vw - 24px))"><div class="in"><h2 id="delH">Rezept löschen?</h2><p id="delP"></p></div><div class="end"><button class="bare" data-a="close">Behalten</button><button class="main" data-a="delYes">Endgültig löschen</button></div></dialog>
 <dialog id="view" aria-label="Originalbild"><img id="viewI" alt="Originalbild des Rezepts"><div class="end"><button data-a="close">Schließen</button></div></dialog>
 <dialog id="set" aria-labelledby="setH"><div class="in"><h2 id="setH">Einstellungen</h2><p class="hint" id="setS"></p>
-  <h3>Gemeinsam in OneDrive</h3>
-  <label>Anwendungs-ID<input id="sC" autocomplete="off" spellcheck="false" placeholder="1a2b3c4d-1234-1234-1234-123456789abc"></label><p class="hint">Aus der App-Registrierung bei Microsoft. Weiterleitungsadresse dafür: <b id="sR" style="overflow-wrap:anywhere;user-select:all"></b></p>
-  <label>Freigabelink des Ordners<input id="sO" type="url" autocomplete="off" placeholder="https://1drv.ms/f/…"></label><p class="hint">Nötig, wenn ihr verschiedene Microsoft-Konten habt. Leer lassen, wenn ihr dasselbe Konto benutzt.</p>
+  <h3>Gemeinsam speichern</h3>
+  <label>Speicherort<select id="sA"><option value="github">GitHub (privates Repository)</option><option value="onedrive">OneDrive</option></select></label>
+  <div id="gGH" style="display:grid;gap:12px"><label>Zugangsschlüssel<input id="sG" type="password" autocomplete="off" placeholder="github_pat_…"></label><p class="hint">Er gilt nur für das eine Repository und bleibt auf diesem Gerät.</p>
+  <label>Repository<input id="sP" autocomplete="off" spellcheck="false" placeholder="deinname/rezepte-daten"></label></div>
+  <div id="gOD" style="display:grid;gap:12px"><label>Anwendungs-ID<input id="sC" autocomplete="off" spellcheck="false" placeholder="1a2b3c4d-1234-1234-1234-123456789abc"></label><p class="hint">Aus der App-Registrierung bei Microsoft. Weiterleitungsadresse dafür: <b id="sR" style="overflow-wrap:anywhere;user-select:all"></b></p>
+  <label>Freigabelink des Ordners<input id="sO" type="url" autocomplete="off" placeholder="https://1drv.ms/f/…"></label><p class="hint">Nötig, wenn ihr verschiedene Microsoft-Konten habt. Leer lassen, wenn ihr dasselbe Konto benutzt.</p></div>
   <h3>Automatisch auslesen</h3>
   <label>Claude-Schlüssel (freiwillig)<input id="sK" type="password" autocomplete="off" placeholder="sk-ant-…"></label><p class="hint">Ohne Schlüssel erkennt das Gerät den Text selbst, dabei bleibt mehr zu korrigieren. Der Schlüssel bleibt auf diesem Gerät.</p>
   <p class="err" id="setE" role="alert" style="overflow-wrap:anywhere"></p></div>
-  <div class="end"><button class="bare" data-a="close">Schließen</button><button data-a="setOut" id="sOut">Abmelden</button><button data-a="setInv" id="sInv">Einladungslink kopieren</button><button class="main" data-a="setSave">Speichern und verbinden</button></div></dialog>
+  <div class="end"><button class="bare" data-a="close">Schließen</button><button data-a="setOut" id="sOut">Trennen</button><button data-a="setInv" id="sInv">Einladungslink kopieren</button><button class="main" data-a="setSave" id="sGo">Speichern und verbinden</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -501,7 +504,7 @@ async function start(s){
   use('sample').then(async x=>{sample=x;if(x)lim=await x.limits().catch(()=>null)});
   const slow=setTimeout(()=>{if(!loaded)$('msg').textContent='Die Rezepte sind gerade nicht erreichbar. Sobald die Verbindung steht, erscheinen sie hier.'},10000);
   db=await use('db');
-  if(!db){clearTimeout(slow);$('msg').textContent='Hier lassen sich keine Rezepte laden. Öffne die Seite in Claude und melde dich an.';return}
+  if(!db){clearTimeout(slow);$('msg').textContent='Hier lassen sich keine Rezepte laden.';return}
   db.collection('rezepte').onSnapshot(q=>{
     if(q.empty&&q.metadata.fromCache&&!loaded)return;
     clearTimeout(slow);const old=R.get(cur()),was=loaded;loaded=true;R=new Map(q.docs.map(d=>[d.id,d.data()]));

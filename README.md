@@ -2,7 +2,7 @@
 
 Einmal etwa 15 Minuten. Danach öffnet ihr die App nur noch.
 
-Die App besteht aus diesen Dateien und braucht eine Webadresse mit https. Die Rezepte liegen nicht dort, sondern in eurem OneDrive-Ordner und als Kopie auf euren Geräten.
+Die App braucht eine Webadresse mit https. Dort liegt nur der Programmcode. Die Rezepte liegen in einem privaten Speicher eurer Wahl und als Kopie auf euren Geräten.
 
 ## 1. App ins Netz stellen (GitHub Pages, kostenlos)
 
@@ -13,21 +13,19 @@ Die App besteht aus diesen Dateien und braucht eine Webadresse mit https. Die Re
 
 Ab hier könnt ihr sie schon nutzen, aber noch jeder für sich auf seinem Gerät.
 
-## 2. Zugriff auf OneDrive erlauben (Microsoft Entra)
+## 2. Privaten Speicher anlegen (GitHub)
 
-1. entra.microsoft.com öffnen, „App registrations“, „New registration“.
-2. Name: `Rezeptkasten`.
-3. Supported account types: **Any Entra ID Tenant + Personal Microsoft accounts**.
-4. Redirect URI: Plattform **Single-page application (SPA)**, Adresse genau wie in den Einstellungen der App angezeigt, mit `/` am Ende.
-5. „Register“ und die **Application (client) ID** kopieren. Sie ist kein Geheimnis. Ein „Client secret“ braucht ihr nicht.
+1. Ein zweites Repository `rezepte-daten` anlegen, Sichtbarkeit **Private**. Die App verweigert öffentliche Repositorys.
+2. Settings, Developer settings, Personal access tokens, Fine-grained tokens, „Generate new token“.
+3. Repository access: **Only select repositories**, nur `rezepte-daten`. Permissions: **Contents: Read and write**. Sonst nichts.
+4. „Generate token“ und den Schlüssel kopieren. Er wird nur einmal angezeigt.
 
 ## 3. Verbinden
 
-1. In OneDrive einen Ordner `Rezeptkasten` anlegen, für die andere Person **mit Bearbeitungsrecht** freigeben und den Link kopieren. Benutzt ihr beide dasselbe Microsoft-Konto, entfällt dieser Schritt.
-2. In der App auf „Einstellungen“: Anwendungs-ID und Freigabelink eintragen, „Speichern und verbinden“, bei Microsoft anmelden und den Zugriff erlauben.
-3. In den Einstellungen „Einladungslink kopieren“ und der anderen Person schicken. Sie öffnet ihn, tippt auf „Speichern und verbinden“ und meldet sich mit ihrem eigenen Microsoft-Konto an.
+1. In der App auf „Einstellungen“: Schlüssel einfügen, Repository prüfen, „Speichern und verbinden“.
+2. „Einladungslink kopieren“ und der zweiten Person schicken. Sie öffnet ihn und tippt auf „Speichern und verbinden“. Ein GitHub-Konto braucht sie nicht.
 
-Microsoft fragt nach Zugriff auf alle Dateien, die du öffnen kannst. Eine engere Erlaubnis gibt es für freigegebene Ordner nicht. Die App liest und schreibt nur im Rezeptordner.
+Der Einladungslink enthält den Schlüssel. Wer ihn hat, kann die Rezepte lesen und ändern. Sperren lässt er sich jederzeit auf GitHub, dort wo er erstellt wurde.
 
 ## 4. Auf dem Android-Handy
 
@@ -43,12 +41,32 @@ Ohne weiteres Zutun erkennt das Gerät den Text auf Screenshots selbst. Das ist 
 
 Mit einem Claude-Schlüssel liest Claude die Bilder und auch Videos. Schlüssel auf platform.claude.com anlegen, dort Guthaben aufladen und ein monatliches Limit setzen, dann in den Einstellungen eintragen. Abgerechnet wird nach Verbrauch, unabhängig von einem Claude-Abo. Der Schlüssel bleibt auf dem Gerät und steht nicht im Einladungslink.
 
+## Alternative: OneDrive statt GitHub
+
+Dafür ist ein Microsoft-Entra-Verzeichnis nötig. In den Einstellungen der App den Speicherort „OneDrive“ wählen.
+
+### Zugriff erlauben
+
+1. entra.microsoft.com öffnen, „App registrations“, „New registration“.
+2. Name: `Rezeptkasten`.
+3. Supported account types: **Any Entra ID Tenant + Personal Microsoft accounts**.
+4. Redirect URI: Plattform **Single-page application (SPA)**, Adresse genau wie in den Einstellungen der App angezeigt, mit `/` am Ende.
+5. „Register“ und die **Application (client) ID** kopieren. Sie ist kein Geheimnis. Ein „Client secret“ braucht ihr nicht.
+
+### Verbinden
+
+1. In OneDrive einen Ordner `Rezeptkasten` anlegen, für die andere Person **mit Bearbeitungsrecht** freigeben und den Link kopieren. Benutzt ihr beide dasselbe Microsoft-Konto, entfällt dieser Schritt.
+2. In der App auf „Einstellungen“: Anwendungs-ID und Freigabelink eintragen, „Speichern und verbinden“, bei Microsoft anmelden und den Zugriff erlauben.
+3. In den Einstellungen „Einladungslink kopieren“ und der anderen Person schicken. Sie öffnet ihn, tippt auf „Speichern und verbinden“ und meldet sich mit ihrem eigenen Microsoft-Konto an.
+
+Microsoft fragt nach Zugriff auf alle Dateien, die du öffnen kannst. Eine engere Erlaubnis gibt es für freigegebene Ordner nicht. Die App liest und schreibt nur im Rezeptordner.
+
 ## Gut zu wissen
 
-- Änderungen sind sofort auf dem Gerät und werden mit OneDrive abgeglichen, sobald es online ist. Ist die App bei der anderen Person offen, erscheint die Änderung dort in der Regel innerhalb einer Minute.
+- Änderungen sind sofort auf dem Gerät und werden abgeglichen, sobald es online ist. Ist die App bei der anderen Person offen, erscheint die Änderung dort in der Regel innerhalb einer Minute.
 - Ändert ihr dasselbe Rezept gleichzeitig, gilt die spätere Änderung.
-- Microsoft verlangt etwa einmal am Tag eine neue Anmeldung. Meist ist das nur eine kurze Weiterleitung ohne Passwort.
-- Jedes Rezept ist eine eigene Datei im Ordner `rezepte`, die Bilder liegen in `bilder`. Versehentlich Gelöschtes findet ihr im Papierkorb von OneDrive.
+- Mit OneDrive verlangt Microsoft etwa einmal am Tag eine neue Anmeldung, meist nur eine kurze Weiterleitung.
+- Jedes Rezept ist eine eigene Datei im Ordner `rezepte`, die Bilder liegen in `bilder`. Versehentlich Gelöschtes findet ihr im Verlauf des Repositorys oder im Papierkorb von OneDrive.
 - Neue Version einspielen: Dateien auf GitHub ersetzen. Beim übernächsten Öffnen ist sie aktiv.
 
 Enthaltene freie Software: Tesseract.js und Tesseract (Apache 2.0), Schriften Figtree und Gabarito (SIL OFL 1.1).

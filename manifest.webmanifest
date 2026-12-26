@@ -1,7 +1,7 @@
 {
   "name": "Rezeptkasten",
   "short_name": "Rezepte",
-  "description": "Rezepte aus Screenshots, Videos und Links sammeln, gemeinsam in OneDrive.",
+  "description": "Rezepte aus Screenshots, Videos und Links sammeln, gemeinsam zu zweit.",
   "lang": "de",
   "id": "./",
   "start_url": "./",

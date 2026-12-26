@@ -1,4 +1,4 @@
-// Rezeptkasten: Speicher auf dem Gerät, Abgleich mit OneDrive, Auslesen von Bildern.
+// Rezeptkasten: Speicher auf dem Gerät, Abgleich mit GitHub oder OneDrive, Auslesen von Bildern.
 // Die Oberfläche in index.html spricht nur mit self.claude.use(...) und self.App.
 'use strict';
 {
@@ -7,6 +7,7 @@ const LOGIN = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 const SCOPE = 'https://graph.microsoft.com/Files.ReadWrite.All offline_access';
 const MODEL = 'claude-sonnet-5-6';
 const ORDNER = 'Rezeptkasten';
+const REPO = (location.host.endsWith('.github.io') ? location.host.split('.')[0] + '/' : '') + 'rezepte-daten';
 const home = location.origin + location.pathname.replace(/index\.html$/, '');
 const later = ms => new Promise(r => setTimeout(r, ms));
 
@@ -15,7 +16,9 @@ const ls = {
   get(k) { try { return JSON.parse(localStorage.getItem('rk.' + k)); } catch { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem('rk.' + k) : localStorage.setItem('rk.' + k, JSON.stringify(v)); } catch {} },
 };
-let cfg = ls.get('cfg') || { client: '', link: '', key: '' };
+let cfg = { art: 'github', gh: '', repo: REPO, client: '', link: '', key: '', ...ls.get('cfg') };
+const linked = () => cfg.art === 'github' ? !!(cfg.gh && cfg.repo) : !!(cfg.client && (tok || returning));
+const ORT = () => cfg.art === 'github' ? 'GitHub' : 'OneDrive';
 const saveCfg = c => { cfg = { ...cfg, ...c }; ls.set('cfg', cfg); };
 
 // ---------- Datenbank im Browser ----------
@@ -115,13 +118,93 @@ async function folder() {
   ls.set('ordner', f);
   return f;
 }
-const upload = (f, dir, name, body, type) => graph(`/drives/${f.drive}/items/${f[dir]}:/${name}:/content`, { method: 'PUT', headers: { 'Content-Type': type }, body });
 const url = i => i['@microsoft.graph.downloadUrl'] || i['@content.downloadUrl'];
-async function load(i) {
-  const d = await (await fetch(url(i))).json();
-  if (!d || typeof d !== 'object' || typeof d.titel !== 'string') throw { text: `Die Datei ${i.name} ist kein Rezept.` };
-  return d;
+const check = (d, name) => { if (!d || typeof d !== 'object' || typeof d.titel !== 'string') throw { text: `Die Datei ${name} ist kein Rezept.` }; return d; };
+const TYP = { rezepte: 'application/json', bilder: 'image/jpeg' };
+
+// Jeder Speicher kann drei Dinge: Rezepte auflisten, Änderungen schreiben, ein Bild holen
+const onedrive = {
+  async list() {
+    const f = await folder(), m = new Map();
+    for (let u = `/drives/${f.drive}/items/${f.rezepte}/children?$top=200`; u;) {
+      const p = await graph(u);
+      for (const i of p.value) { const n = i.name.match(/^([\w-]{3,60})\.json$/); if (n) m.set(n[1], { tag: i.cTag, load: async () => check(await (await fetch(url(i))).json(), i.name) }); }
+      u = p['@odata.nextLink'];
+    }
+    return m;
+  },
+  async write(ops) {
+    const f = await folder(), tags = new Map();
+    // Bilder zuerst, damit kein Rezept auf ein fehlendes Bild zeigt
+    for (const dir of ['bilder', 'rezepte']) await pool(ops.filter(o => o.dir === dir), async o => {
+      const at = `/drives/${f.drive}/items/${f[dir]}:/${o.name}`;
+      if (o.body == null) { try { await graph(at, { method: 'DELETE' }); } catch (e) { if (e.status !== 404) throw e; } }
+      else tags.set(o.name, (await graph(at + ':/content', { method: 'PUT', headers: { 'Content-Type': TYP[dir] }, body: o.body })).cTag);
+    });
+    return tags;
+  },
+  async image(name) {
+    const f = await folder(), r = await fetch(url(await graph(`/drives/${f.drive}/items/${f.bilder}:/${name}`)));
+    if (!r.ok) throw 0;
+    return r.blob();
+  },
+};
+
+// ---------- GitHub ----------
+async function hub(path, body, method = body ? 'POST' : 'GET', raw = false, tries = 0) {
+  const r = await fetch('https://api.github.com/repos/' + cfg.repo + path, { method, cache: 'no-store', headers: { Authorization: 'Bearer ' + cfg.gh, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  if (r.status >= 500 && tries < 3) { await later(1000 * 2 ** tries); return hub(path, body, method, raw, tries + 1); }
+  if (r.ok) return raw ? r : r.json();
+  const t = String((await r.json().catch(() => ({}))).message || '');
+  if (r.status === 401) throw { text: 'Der Zugangsschlüssel ist ungültig oder abgelaufen. Trage in den Einstellungen einen neuen ein.' };
+  if (r.status === 429 || /rate limit/i.test(t)) throw { text: 'GitHub bremst gerade. In ein paar Minuten geht es von selbst weiter.' };
+  if (r.status === 403) throw { text: 'Der Zugangsschlüssel darf hier nicht schreiben. Er braucht für dieses Repository „Contents: Read and write“.' };
+  throw { status: r.status, text: 'GitHub meldet: ' + (t || r.status) };
 }
+let branch = '', seen = null;
+const github = {
+  async head() {
+    if (!branch) {
+      try { branch = (await hub('')).default_branch || 'main'; }
+      catch (e) { throw e.status === 404 ? { text: `Das Repository „${cfg.repo}“ wurde nicht gefunden. Prüfe den Namen und ob der Schlüssel dafür freigegeben ist.` } : e; }
+    }
+    try { return (await hub('/git/ref/heads/' + branch)).object.sha; }
+    catch (e) {
+      if (e.status !== 409 && e.status !== 404) throw e;
+      // Noch leer: eine erste Datei anlegen
+      await hub('/contents/README.md', { message: 'Rezeptkasten eingerichtet', content: b64(new TextEncoder().encode('# Rezepte\n\nHier speichert die App Rezeptkasten. Bitte nichts von Hand umbenennen.\n')).replace(/-/g, '+').replace(/_/g, '/') }, 'PUT');
+      return (await hub('/git/ref/heads/' + branch)).object.sha;
+    }
+  },
+  async list() {
+    const sha = await this.head();
+    if (seen?.sha === sha) return seen.map;
+    const tree = (await hub('/git/commits/' + sha)).tree.sha, t = await hub(`/git/trees/${tree}?recursive=1`), map = new Map();
+    for (const i of t.tree) { const n = i.type === 'blob' && i.path.match(/^rezepte\/([\w-]{3,60})\.json$/); if (n) map.set(n[1], { tag: i.sha, load: async () => check(await (await hub('/git/blobs/' + i.sha, null, 'GET', true)).json(), i.path) }); }
+    seen = { sha, tree, map };
+    return map;
+  },
+  // Alle Änderungen eines Abgleichs landen in einem Commit
+  async write(ops) {
+    const { sha, tree } = seen, tags = new Map(), entries = [];
+    const have = new Set((await hub(`/git/trees/${tree}?recursive=1`)).tree.map(i => i.path));
+    await pool(ops, async o => {
+      const path = o.dir + '/' + o.name, e = { path, mode: '100644', type: 'blob', sha: null };
+      if (o.body != null) { e.sha = (await hub('/git/blobs', o.dir === 'bilder' ? { content: await toB64(o.body), encoding: 'base64' } : { content: o.body, encoding: 'utf-8' })).sha; tags.set(o.name, e.sha); }
+      else if (!have.has(path)) return;
+      entries.push(e);
+    });
+    if (!entries.length) return tags;
+    const neu = await hub('/git/trees', { base_tree: tree, tree: entries }), n = ops.filter(o => o.dir === 'rezepte').length, b = ops.length - n;
+    const c = await hub('/git/commits', { message: [n && `${n} ${n === 1 ? 'Rezept' : 'Rezepte'}`, b && `${b} ${b === 1 ? 'Bild' : 'Bilder'}`].filter(Boolean).join(', ') + ' geändert', tree: neu.sha, parents: [sha] });
+    seen = null;
+    try { await hub('/git/refs/heads/' + branch, { sha: c.sha, force: false }, 'PATCH'); }
+    catch (e) { throw e.status === 422 || e.status === 409 ? { again: true } : e; } // Die andere Person war schneller: neu abgleichen
+    return tags;
+  },
+  async image(name) { return (await hub(`/contents/bilder/${name}?ref=${branch || 'HEAD'}`, null, 'GET', true)).blob(); },
+};
+const store = () => cfg.art === 'github' ? github : onedrive;
 
 // ---------- Rezepte ----------
 const recs = new Map(), subs = new Set(), snaps = new Map();
@@ -147,18 +230,18 @@ const db = {
 
 // ---------- Bilder ----------
 const urls = new Map();
+const queue = (id, was) => ls.set('bilder', { ...ls.get('bilder'), [id]: was });
 const assets = {
-  async upload(blob) { const id = 'b' + Date.now().toString(36) + rnd(4).replace(/[^\w]/g, '0'); await put('bilder', { id, blob, dirty: true }); soon(); return { id }; },
-  async delete(id) { await put('bilder', { id, del: true }); urls.delete(id); soon(); return { deleted: true }; },
+  async upload(blob) { const id = 'b' + Date.now().toString(36) + rnd(4).replace(/[^\w]/g, '0'); await put('bilder', { id, blob }); queue(id, 'neu'); soon(); return { id }; },
+  async delete(id) { await del('bilder', id); queue(id, 'weg'); urls.delete(id); soon(); return { deleted: true }; },
 };
 async function picture(id) {
   if (!/^[\w-]{3,60}$/.test(id)) return '';
   if (!urls.has(id)) urls.set(id, (async () => {
     let x = await get('bilder', id);
     if (!x?.blob) {
-      const f = await folder(), i = await graph(`/drives/${f.drive}/items/${f.bilder}:/${id}.jpg`), r = await fetch(url(i));
-      if (!r.ok) throw 0;
-      x = { id, blob: new Blob([await r.arrayBuffer()], { type: 'image/jpeg' }) };
+      if (!linked()) throw 0;
+      x = { id, blob: new Blob([await (await store().image(id + '.jpg')).arrayBuffer()], { type: 'image/jpeg' }) };
       await put('bilder', x).catch(() => {});
     }
     return URL.createObjectURL(x.blob);
@@ -181,42 +264,38 @@ function soon(ms = 400) { clearTimeout(timer); timer = setTimeout(sync, ms); }
 async function pool(list, fn) { const q = [...list]; await Promise.all(Array.from({ length: 5 }, async () => { while (q.length) await fn(q.shift()); })); }
 async function sync() {
   if (running) { again = true; return; }
-  if (!cfg.client || (!tok && !returning)) return state('aus');
+  if (!linked()) return state('aus');
   if (!navigator.onLine) return state('offline');
   running = true; let changed = false, note = '';
   try {
-    await returning; if (!tok) return; await ready;
-    const f = await folder();
+    await returning; if (!linked()) return; await ready;
     if (!last) state('laeuft');
-    for (const x of await all('bilder')) {
-      if (x.del) { try { await graph(`/drives/${f.drive}/items/${f.bilder}:/${x.id}.jpg`, { method: 'DELETE' }); } catch (e) { if (e.status !== 404) throw e; } await del('bilder', x.id); }
-      else if (x.dirty) { await upload(f, 'bilder', x.id + '.jpg', x.blob, 'image/jpeg'); await put('bilder', { id: x.id, blob: x.blob }); }
+    const s = store(), rem = new Map(await s.list()), ops = [], after = [];
+    for (const [id, was] of Object.entries(ls.get('bilder') || {})) {
+      const x = was === 'neu' ? await get('bilder', id) : null;
+      if (was === 'weg' || x?.blob) ops.push({ dir: 'bilder', name: id + '.jpg', body: x?.blob ?? null });
+      after.push(() => { const q = ls.get('bilder') || {}; if (q[id] === was) { delete q[id]; ls.set('bilder', q); } });
     }
-    const rem = new Map();
-    for (let u = `/drives/${f.drive}/items/${f.rezepte}/children?$top=200`; u;) {
-      const p = await graph(u);
-      for (const i of p.value) { const m = i.name.match(/^([\w-]{3,60})\.json$/); if (m) rem.set(m[1], i); }
-      u = p['@odata.nextLink'];
-    }
-    // Schutz: Fehlt in OneDrive plötzlich sehr viel, wird hier nichts gelöscht
+    // Schutz: Fehlt im Speicher plötzlich sehr viel, wird hier nichts gelöscht
     const known = [...recs.values()].filter(x => x.tag && !x.dirty && !x.del), gone = known.filter(x => !rem.has(x.id));
     const alarm = gone.length > Math.max(3, known.length / 2);
-    if (alarm) note = `Im OneDrive-Ordner fehlen ${gone.length} Rezepte. Hier wurde zur Sicherheit nichts gelöscht.`;
+    if (alarm) note = `Bei ${ORT()} fehlen ${gone.length} Rezepte. Hier wurde zur Sicherheit nichts gelöscht.`;
     await pool([...recs.values()], async x => {
-      const r = rem.get(x.id); rem.delete(x.id);
-      if (x.del) { if (r) await graph(`/drives/${f.drive}/items/${r.id}`, { method: 'DELETE' }); recs.delete(x.id); await del('rezepte', x.id); return; }
+      const r = rem.get(x.id), name = x.id + '.json'; rem.delete(x.id);
+      if (x.del) { if (r) ops.push({ dir: 'rezepte', name, body: null }); after.push(async () => { if (recs.get(x.id)?.del) { recs.delete(x.id); await del('rezepte', x.id); } }); return; }
       if (x.dirty) {
-        if (r && r.cTag !== x.tag) { const d = await load(r); if ((d.geaendert || 0) > (x.d.geaendert || 0)) { await keep({ id: x.id, d, tag: r.cTag }); changed = true; return; } }
-        const i = await upload(f, 'rezepte', x.id + '.json', JSON.stringify(x.d, null, 1), 'application/json'), now = recs.get(x.id);
-        if (!now) { await graph(`/drives/${f.drive}/items/${i.id}`, { method: 'DELETE' }); return; }
-        await keep({ ...now, tag: i.cTag, dirty: now.dirty === x.dirty ? undefined : now.dirty });
+        if (r && r.tag !== x.tag) { const d = await r.load(); if ((d.geaendert || 0) > (x.d.geaendert || 0)) { await keep({ id: x.id, d, tag: r.tag }); changed = true; return; } }
+        ops.push({ dir: 'rezepte', name, body: JSON.stringify(x.d, null, 1) });
+        after.push(async tags => { const now = recs.get(x.id); if (now) await keep({ ...now, tag: tags.get(name), dirty: now.dirty === x.dirty ? undefined : now.dirty }); else await keep({ ...x, tag: tags.get(name), dirty: undefined, del: true }).then(() => { again = true; }); });
       } else if (!r) { if (!alarm && x.tag) { recs.delete(x.id); await del('rezepte', x.id); changed = true; } }
-      else if (r.cTag !== x.tag) { const d = await load(r); if (recs.get(x.id) === x) { await keep({ id: x.id, d, tag: r.cTag }); changed = true; } }
+      else if (r.tag !== x.tag) { const d = await r.load(); if (recs.get(x.id) === x) { await keep({ id: x.id, d, tag: r.tag }); changed = true; } }
     });
-    await pool([...rem], async ([id, r]) => { try { await keep({ id, d: await load(r), tag: r.cTag }); changed = true; } catch (e) { note = e.text || note; } });
+    await pool([...rem], async ([id, r]) => { try { await keep({ id, d: await r.load(), tag: r.tag }); changed = true; } catch (e) { note = e.text || note; } });
+    if (ops.length) { const tags = await s.write(ops); for (const f of after) await f(tags); } else for (const f of after) await f(new Map());
     last = Date.now(); state(note ? 'hinweis' : 'ok', note);
   } catch (e) {
-    if (e?.login) { state('anmelden', e.text); if (performance.now() < 15000 && !document.querySelector('dialog[open]') && !location.hash.startsWith('#geteilt') && Date.now() - (ls.get('auto') || 0) > 6e5) { ls.set('auto', Date.now()); login(); } }
+    if (e?.again) again = true;
+    else if (e?.login) { state('anmelden', e.text); if (performance.now() < 15000 && !document.querySelector('dialog[open]') && !location.hash.startsWith('#geteilt') && Date.now() - (ls.get('auto') || 0) > 6e5) { ls.set('auto', Date.now()); login(); } }
     else state(e instanceof TypeError ? 'offline' : 'fehler', e?.text);
   } finally {
     returning = null; running = false; if (changed) fire();
@@ -226,7 +305,7 @@ async function sync() {
 addEventListener('online', () => soon());
 addEventListener('offline', () => state('offline'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(50); });
-setInterval(() => { if (!document.hidden && tok) sync(); }, 45000);
+setInterval(() => { if (!document.hidden && linked()) sync(); }, 45000);
 
 // ---------- Auslesen ----------
 // Mit Claude-Schlüssel: direkte Anfrage an die Claude-API. Ohne: Texterkennung auf dem Gerät.
@@ -283,13 +362,13 @@ function state(s, t = '') {
   st = [s, t]; if (!$('sync')) return;
   const zeit = last ? new Date(last).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' }) : '';
   const [line, banner, btn] = {
-    aus: ['Nur auf diesem Gerät gespeichert', 'Die Rezepte liegen bisher nur auf diesem Gerät.', 'Mit OneDrive verbinden'],
-    laeuft: ['Wird mit OneDrive abgeglichen …'],
-    ok: ['In OneDrive gespeichert, zuletzt um ' + zeit],
-    hinweis: ['In OneDrive gespeichert, zuletzt um ' + zeit, t],
+    aus: ['Nur auf diesem Gerät gespeichert', 'Die Rezepte liegen bisher nur auf diesem Gerät.', 'Gemeinsam speichern'],
+    laeuft: [`Wird mit ${ORT()} abgeglichen …`],
+    ok: [`Bei ${ORT()} gespeichert, zuletzt um ${zeit}`],
+    hinweis: [`Bei ${ORT()} gespeichert, zuletzt um ${zeit}`, t],
     offline: ['Offline. Änderungen werden später abgeglichen.'],
     anmelden: ['Nicht mit OneDrive verbunden', 'Die Microsoft-Anmeldung ist abgelaufen. Änderungen bleiben auf dem Gerät und werden danach abgeglichen.', 'Neu anmelden'],
-    fehler: ['Abgleich fehlgeschlagen', 'OneDrive: ' + t, 'Einstellungen'],
+    fehler: ['Abgleich fehlgeschlagen', t || 'Der Abgleich hat nicht geklappt.', 'Einstellungen'],
   }[s];
   $('sync').textContent = line; $('conn').hidden = !banner; $('connT').textContent = banner || ''; $('connB').hidden = !btn; $('connB').textContent = btn || '';
   $('setS').textContent = line + (t ? '. ' + t : '');
@@ -297,31 +376,59 @@ function state(s, t = '') {
 function hints() {
   $('addHint').textContent = cfg.key ? 'Am PC auch hineinziehen oder mit Strg + V einfügen. Bis zu 20 Bilder auf einmal, auch von verschiedenen Rezepten.' : 'Am PC auch hineinziehen oder mit Strg + V einfügen. Ohne Claude-Schlüssel nur die Bilder eines Rezepts auf einmal.';
 }
+const show = () => { const g = $('sA').value === 'github'; $('gGH').hidden = !g; $('gOD').hidden = g; };
 const act = {
-  set() { $('sC').value = cfg.client; $('sO').value = cfg.link; $('sK').value = cfg.key; $('setE').textContent = ''; $('sR').textContent = home; $('sOut').hidden = !tok; $('sInv').hidden = !cfg.client; $('set').showModal(); },
+  set() { $('sA').value = cfg.art; $('sG').value = cfg.gh; $('sP').value = cfg.repo; $('sC').value = cfg.client; $('sO').value = cfg.link; $('sK').value = cfg.key; $('setE').textContent = ''; $('sR').textContent = home; $('sOut').hidden = $('sInv').hidden = !linked(); show(); $('set').showModal(); },
   conn() { st[0] === 'anmelden' ? login() : act.set(); },
-  setSave() {
-    const client = $('sC').value.trim(), link = $('sO').value.trim(), key = $('sK').value.trim(), err = t => { $('setE').textContent = t; };
-    if (client && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(client)) return err('Die Anwendungs-ID sieht so aus: 1a2b3c4d-1234-1234-1234-123456789abc');
-    if (link && !/^https:\/\/\S+$/.test(link)) return err('Der Ordnerlink muss mit https:// beginnen.');
-    const neu = client !== cfg.client; if (link !== cfg.link) ls.set('ordner', null);
-    if (neu) { tok = null; ls.set('tok', null); }
-    saveCfg({ client, link, key }); hints();
-    if (client && !tok) return login(true);
-    $('set').close(); App.toast('Einstellungen gespeichert.'); soon(50);
+  async setSave() {
+    const v = i => $(i).value.trim(), err = t => { $('setE').textContent = t; }, art = v('sA'), key = v('sK');
+    const moved = art !== cfg.art || (art === 'github' ? v('sP') !== cfg.repo : v('sO') !== cfg.link);
+    if (art === 'github') {
+      const gh = v('sG'), repo = v('sP').replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/*$/, '');
+      if (gh && !/^(github_pat_|ghp_)\w{20,}$/.test(gh)) return err('Der Zugangsschlüssel beginnt mit github_pat_. Kopiere ihn vollständig von GitHub.');
+      if (gh && !/^[\w.-]+\/[\w.-]+$/.test(repo)) return err('Das Repository sieht so aus: deinname/rezepte-daten');
+      if (gh) {
+        const old = cfg; cfg = { ...cfg, art, gh, repo }; branch = ''; seen = null; $('sGo').disabled = true; $('sGo').textContent = 'Wird geprüft …';
+        try { const i = await hub(''); if (!i.private) throw { text: 'Dieses Repository ist öffentlich, jeder könnte eure Rezepte sehen. Stelle es auf GitHub auf „Private“ um.' }; }
+        catch (e) { cfg = old; return err(e.status === 404 ? `Das Repository „${repo}“ wurde nicht gefunden. Prüfe den Namen und ob der Schlüssel dafür freigegeben ist.` : e.text || 'GitHub ist gerade nicht erreichbar. Prüfe das Internet.'); }
+        finally { $('sGo').disabled = false; $('sGo').textContent = 'Speichern und verbinden'; }
+      }
+      await relink(moved); saveCfg({ art, gh, repo, key });
+    } else {
+      const client = v('sC'), link = v('sO');
+      if (client && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(client)) return err('Die Anwendungs-ID sieht so aus: 1a2b3c4d-1234-1234-1234-123456789abc');
+      if (link && !/^https:\/\/\S+$/.test(link)) return err('Der Ordnerlink muss mit https:// beginnen.');
+      if (link !== cfg.link) ls.set('ordner', null);
+      if (client !== cfg.client) { tok = null; ls.set('tok', null); }
+      await relink(moved); saveCfg({ art, client, link, key });
+      if (client && !tok) return login(true);
+    }
+    hints(); $('set').close(); App.toast('Einstellungen gespeichert.'); soon(50);
   },
-  setOut() { tok = null; ls.set('tok', null); ls.set('ordner', null); $('set').close(); state('aus'); App.toast('Abgemeldet. Die Rezepte auf diesem Gerät bleiben erhalten.'); },
+  setOut() { tok = null; ls.set('tok', null); ls.set('ordner', null); saveCfg({ gh: '' }); branch = ''; seen = null; $('set').close(); state('aus'); App.toast('Getrennt. Die Rezepte auf diesem Gerät bleiben erhalten.'); },
   async setInv() {
-    const l = home + '#einrichten-' + enc(JSON.stringify({ c: cfg.client, o: cfg.link }));
-    try { await navigator.clipboard.writeText(l); $('setE').textContent = cfg.link ? 'Einladungslink kopiert.' : 'Einladungslink kopiert. Ohne Ordnerlink passt er nur, wenn ihr dasselbe Microsoft-Konto benutzt.'; } catch { $('setE').textContent = l; }
+    const l = home + '#einrichten-' + enc(JSON.stringify(cfg.art === 'github' ? { g: cfg.gh, r: cfg.repo } : { c: cfg.client, o: cfg.link }));
+    try { await navigator.clipboard.writeText(l); $('setE').textContent = cfg.art === 'github' ? 'Einladungslink kopiert. Er enthält den Zugangsschlüssel, schick ihn nur an die zweite Person.' : cfg.link ? 'Einladungslink kopiert.' : 'Einladungslink kopiert. Ohne Ordnerlink passt er nur, wenn ihr dasselbe Microsoft-Konto benutzt.'; } catch { $('setE').textContent = l; }
   },
 };
+// Neuer Speicherort: alles von diesem Gerät dort noch einmal hochladen
+async function relink(moved) {
+  if (!moved) return;
+  await ready; last = 0;
+  for (const x of [...recs.values()]) if (x.tag) { if (x.del) { recs.delete(x.id); await del('rezepte', x.id); } else await keep({ id: x.id, d: x.d, dirty: rnd(6) }); }
+  const q = {}; for (const id of await idb('bilder', 'readonly', o => o.getAllKeys())) q[id] = 'neu';
+  ls.set('bilder', q);
+}
 function boot() {
-  hints(); state(...st);
+  hints(); state(...st); $('sA').addEventListener('change', show);
   const m = location.hash.match(/^#einrichten-([\w-]+)$/);
   if (m) {
     history.replaceState(null, '', home + '#alle');
-    try { const o = JSON.parse(dec(m[1])); act.set(); $('sC').value = String(o.c || ''); $('sO').value = String(o.o || ''); $('setE').textContent = 'Einladung erkannt. Tippe auf „Speichern und verbinden“ und melde dich mit deinem Microsoft-Konto an.'; } catch {}
+    try {
+      const o = JSON.parse(dec(m[1])); act.set(); $('sA').value = o.g ? 'github' : 'onedrive'; show();
+      if (o.g) { $('sG').value = String(o.g); $('sP').value = String(o.r || REPO); } else { $('sC').value = String(o.c || ''); $('sO').value = String(o.o || ''); }
+      $('setE').textContent = 'Einladung erkannt. Tippe auf „Speichern und verbinden“' + (o.g ? '.' : ' und melde dich mit deinem Microsoft-Konto an.');
+    } catch {}
   }
   navigator.storage?.persist?.().catch(() => {});
   navigator.serviceWorker?.register('sw.js').catch(() => {});
