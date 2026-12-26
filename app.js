@@ -329,17 +329,45 @@ async function ocr(images, signal) {
   if (!self.Tesseract) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'tesseract.min.js'; s.onload = ok; s.onerror = () => no({ text: 'Die Texterkennung konnte nicht geladen werden. Prüfe das Internet.' }); document.head.append(s); });
   ocrWorker ??= Tesseract.createWorker('deu', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false });
   const w = await ocrWorker.catch(() => { ocrWorker = null; throw { text: 'Die Texterkennung ist auf diesem Gerät nicht gestartet.' }; });
-  let t = '';
-  for (const i of images) { if (signal?.aborted) throw { code: 'cancelled' }; t += (await w.recognize(i)).data.text + '\n'; }
-  return t;
+  const pages = [];
+  for (const i of images) {
+    if (signal?.aborted) throw { code: 'cancelled' };
+    const { c, foto } = await sharp(i), d = (await w.recognize(c, {}, { text: true, blocks: true })).data, L = [];
+    for (const b of d.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) {
+      // Bei Fotos liegt rechts die Leiste mit Herz und Zahlen
+      const t = l.words.filter(x => !foto || x.bbox.x0 < c.width * .84).map(x => x.text).join(' ').trim();
+      if (l.confidence >= (foto ? 77 : 70) && (t.match(/\p{L}/gu) || []).length >= (foto ? 4 : 3) && !MUELL.test(t)) L.push(t);
+    }
+    const k = L.findIndex(x => x.startsWith('#'));
+    pages.push({ foto, titel: foto && k > 0 ? L[k - 1].replace(/[^\p{L}\d)!?]+$/u, '') : '', lines: foto && k > 0 ? L.slice(0, k - 1) : L.filter(x => !x.startsWith('#')) });
+  }
+  return pages;
+}
+const MUELL = /finde ähnliche inhalte|kommentar hinzuf|tiktok hat dieses|entdeckt|bildschirmfoto|\bFoto\b\W*\d*|^\W*suchen\W*$|^\W*(antworten|folgen|teilen|gefällt mir|mehr anzeigen|weniger)\W*$/i;
+// Weiße Schrift auf Fotos freistellen, dunkle Schrift auf Hell bleibt wie sie ist
+async function sharp(blob) {
+  const b = await createImageBitmap(blob), k = Math.min(2.4, Math.max(1, 1400 / b.width)), c = document.createElement('canvas');
+  c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, c.width, c.height); b.close();
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data; let hell = 0;
+  for (let i = 0; i < p.length; i += 4) if (Math.min(p[i], p[i + 1], p[i + 2]) > 205) hell++;
+  const foto = hell < p.length / 4 * .45;
+  if (foto) { for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.min(p[i], p[i + 1], p[i + 2]) > 205 ? 0 : 255; g.putImageData(d, 0, 0); }
+  return { c, foto };
+}
+// Bilderstrecke ohne Überschriften: jedes Bild ist ein Schritt
+function strecke(pages) {
+  const s = pages.filter(p => p.lines.length).map(p => p.lines.join(' ')), t = pages.map(p => p.titel).filter(Boolean).sort((a, b) => b.length - a.length)[0];
+  return s.join('').length < 25 ? null : { titel: t || 'Neues Rezept', zutaten: [], schritte: s, tags: [], bilder: [], notiz: 'Vom Gerät gelesen, Zutaten bitte ergänzen.' };
 }
 const sample = async () => ({ text: '' });
 sample.limits = async () => ({ images: { maxCount: cfg.key ? 10 : 99 } });
 sample.json = async (prompt, o) => {
   if (cfg.key) return ask(prompt, o);
-  const r = parse((o.text ? o.text + '\n' : '') + (o.images?.length ? await ocr(o.images, o.signal) : ''));
+  const pages = o.images?.length ? await ocr(o.images, o.signal) : [], text = [o.text, ...pages.map(p => p.lines.join('\n'))].filter(Boolean).join('\n');
+  const r = pages.some(p => p.foto) && !/zutaten|zubereitung/i.test(text) ? strecke(pages) : parse(text);
   if (o.signal?.aborted) throw { code: 'cancelled' };
-  return r ? [r] : [];
+  return r && [...(r.zutaten || []), ...(r.schritte || [])].join('').length >= 15 ? [r] : [];
 };
 
 // ---------- Vom Android-Menü „Teilen“ ----------
@@ -352,6 +380,19 @@ async function shared() {
   const e = alt && Date.now() - alt.zeit < 15 * 6e4 ? alt : { text: '', files: [] };
   const n = { id: 'entwurf', zeit: Date.now(), text: [e.text, x.text].filter((t, i, a) => t && a.indexOf(t) === i).join('\n'), files: [...e.files, ...(x.files || [])] };
   await put('post', n); return n;
+}
+// Unterwegs zu Claude: Bilder aufheben, bis die Antwort zurückkommt
+const pend = {
+  list: async () => (await all('post')).filter(x => x.id.startsWith('claude-')).sort((a, b) => b.zeit - a.zeit),
+  async save(x) { for (const o of (await this.list()).slice(4)) await del('post', o.id); return put('post', { ...x, id: 'claude-' + x.nr, zeit: Date.now() }); },
+  get: async nr => (await get('post', 'claude-' + nr)) || null,
+  async drop(nr) { for (const o of await this.list()) if (!nr || o.nr === nr) await del('post', o.id); },
+  async last() { return (await this.list()).find(x => Date.now() - x.zeit < 24 * 36e5) || null; },
+};
+function answer(t) {
+  t = String(t || ''); const a = t.search(/\[\s*\{|\{\s*"/), z = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
+  if (a < 0 || z < a) return null;
+  try { const j = JSON.parse(t.slice(a, z + 1)), l = (Array.isArray(j) ? j : [j]).filter(x => x && typeof x.titel === 'string' && x.titel.trim() && (Array.isArray(x.zutaten) || Array.isArray(x.schritte))); return l.length ? l : null; } catch { return null; }
 }
 const draftDone = () => del('post', 'entwurf').catch(() => {});
 
@@ -374,7 +415,8 @@ function state(s, t = '') {
   $('setS').textContent = line + (t ? '. ' + t : '');
 }
 function hints() {
-  $('addHint').textContent = cfg.key ? 'Am PC auch hineinziehen oder mit Strg + V einfügen. Bis zu 20 Bilder auf einmal, auch von verschiedenen Rezepten.' : 'Am PC auch hineinziehen oder mit Strg + V einfügen. Ohne Claude-Schlüssel nur die Bilder eines Rezepts auf einmal.';
+  $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal.' : 'Bis zu 10 Bilder auf einmal.');
+  $('bRead').textContent = cfg.key ? 'Auslesen und speichern' : 'Auf dem Gerät lesen'; $('bRead').classList.toggle('main', !!cfg.key);
 }
 const show = () => { const g = $('sA').value === 'github'; $('gGH').hidden = !g; $('gOD').hidden = g; };
 const act = {
@@ -435,7 +477,7 @@ function boot() {
   sync();
 }
 
-self.App = { act, boot, shared, draftDone, picture, hasKey: () => !!cfg.key, toast() {} };
+self.App = { act, boot, shared, draftDone, pend, answer, picture, hasKey: () => !!cfg.key, toast() {} };
 self.claude = {
   use: async n => ({ db, assets, sample, downloads: { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } } })[n] ?? null,
 };

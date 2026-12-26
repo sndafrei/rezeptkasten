@@ -35,11 +35,13 @@ TikTok: Ein Link allein reicht nicht, denn TikTok gibt den Rezepttext dazu nicht
 
 Unter Windows: In Edge oder Chrome auf das Installieren-Symbol in der Adressleiste klicken.
 
-## 5. Genauer auslesen (freiwillig)
+## 5. Rezepte auslesen
 
-Ohne weiteres Zutun erkennt das Gerät den Text auf Screenshots selbst. Das ist kostenlos, braucht aber mehr Korrektur, und Brüche wie ½ werden oft falsch gelesen.
+**Mit eurem eigenen Claude (empfohlen):** Bilder auswählen, „An Claude schicken“, im „Teilen“-Menü Claude wählen und abschicken. Claude antwortet mit einem Block. Dort „Kopieren“ tippen, zurück in der App „Antwort einfügen“. Das läuft über euer vorhandenes Claude-Konto.
 
-Mit einem Claude-Schlüssel liest Claude die Bilder und auch Videos. Schlüssel auf platform.claude.com anlegen, dort Guthaben aufladen und ein monatliches Limit setzen, dann in den Einstellungen eintragen. Abgerechnet wird nach Verbrauch, unabhängig von einem Claude-Abo. Der Schlüssel bleibt auf dem Gerät und steht nicht im Einladungslink.
+**Auf dem Gerät:** kostenlos und ohne Konto, aber ungenauer. Mengen und Zutaten müsst ihr meist ergänzen.
+
+**Automatisch mit Claude-API-Schlüssel:** ohne Umweg, wird nach Verbrauch abgerechnet, unabhängig vom Claude-Abo.
 
 ## Alternative: OneDrive statt GitHub
 
