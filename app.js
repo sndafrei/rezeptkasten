@@ -172,7 +172,7 @@ const github = {
     catch (e) {
       if (e.status !== 409 && e.status !== 404) throw e;
       // Noch leer: eine erste Datei anlegen
-      await hub('/contents/README.md', { message: 'Rezeptkasten eingerichtet', content: b64(new TextEncoder().encode('# Rezepte\n\nHier speichert die App Rezeptkasten. Bitte nichts von Hand umbenennen.\n')).replace(/-/g, '+').replace(/_/g, '/') }, 'PUT');
+      await hub('/contents/README.md', { message: 'Rezeptkasten eingerichtet', content: btoa('# Rezepte\n\nHier speichert die App Rezeptkasten. Bitte nichts von Hand umbenennen.\n') }, 'PUT');
       return (await hub('/git/ref/heads/' + branch)).object.sha;
     }
   },
