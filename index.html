@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#ffd23f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <style>
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
 @font-face{font-family:Gabarito;src:url(fonts/gabarito-700.woff2) format('woff2');font-weight:600 700;font-display:swap}
@@ -53,7 +53,7 @@ header{background:var(--box);color:var(--boxink);padding-top:14px}
 <header id="head">
   <div class="w">
     <div class="top"><h1>Rezeptkasten</h1><button class="bare" data-a="set">Einstellungen</button><button class="main" id="addTop" data-a="add">Rezept hinzufügen</button></div>
-    <div class="find"><input id="q" type="search" placeholder="Gericht oder Zutat" aria-label="Rezepte durchsuchen"><select id="sort" aria-label="Sortierung"><option value="neu">Neueste</option><option value="az">A bis Z</option><option value="zeit">Schnellste</option></select></div>
+    <div class="find"><input id="q" type="search" placeholder="Gericht oder Zutat" aria-label="Rezepte durchsuchen"><select id="sort" aria-label="Sortierung"><option value="neu">Neueste</option><option value="az">A bis Z</option><option value="zeit">Schnellste</option><option value="top">Beste</option></select></div>
     <div class="tabs" id="tabs" role="group" aria-label="Kategorien"></div>
   </div>
 </header>
@@ -98,6 +98,12 @@ footer p{margin-right:auto}footer button{font-size:15px}
 @media(max-width:560px){.bar>:first-child{flex:1 0 100%;justify-content:flex-start}}
 .hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(18px,4vw,44px);align-items:center;margin-bottom:28px}
 .hero h2{font-size:clamp(32px,5vw,52px);font-weight:800;overflow-wrap:break-word;hyphens:auto}.hero .pic{max-height:330px;width:100%}.hero .facts{margin-top:12px;font-size:17px;font-weight:600}.hero .tags{margin-top:6px}
+.rate{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px}.stars{display:flex;margin-left:-6px}
+.stars button{border:0;padding:0;width:42px;min-height:44px;color:var(--soft)}.stars svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.stars .on{color:var(--redink)}.stars .on svg{fill:currentColor}
+.done{gap:10px}.done::before{content:"";flex:none;width:20px;height:20px;border:2px solid currentColor;border-radius:6px;font:800 15px/16px Figtree,system-ui,sans-serif;text-align:center}
+.done[aria-pressed=true]{background:var(--box);border-color:var(--box);color:var(--boxink)}.done[aria-pressed=true]::before{content:"✓";background:var(--boxink);border-color:var(--boxink);color:var(--box)}
+.mark{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:2px}.st{color:var(--redink);letter-spacing:1px}.st i{font-style:normal;color:var(--line)}
 .check{background:var(--note);border-radius:12px;padding:14px 16px;margin-bottom:22px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}.check p{flex:1 1 260px}
 .cook{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.3fr);gap:clamp(22px,4vw,52px);align-items:start}
 .ing{background:var(--box);color:var(--boxink);border-radius:16px;padding:20px}
@@ -218,23 +224,27 @@ const later=ms=>new Promise(r=>setTimeout(r,ms));
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
 const pic=r=>`<div class="pic" style="--c:${KAT[kat(r)][0]}">${r.cover||r.offen&&r.bilder?.[0]?`<img data-b="${esc(r.cover||r.bilder[0])}" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true">${KAT[kat(r)][1]}</svg>`}</div>`;
 
+// Bewertung: 1 bis 5 Sterne, 0 heißt keine
+const stars=r=>Math.max(0,Math.min(5,Math.round(+r.sterne)||0)),STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
+const mark=r=>{const n=stars(r);return n||r.gekocht?`<p class="hint mark">${n?`<span class="st" role="img" aria-label="${n} von 5 Sternen">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`:''}${r.gekocht?'<span>✓ Gekocht</span>':''}</p>`:''};
+const rate=r=>{const n=stars(r);return`<div class="rate"><div class="stars" role="group" aria-label="Bewertung${n?`: ${n} von 5 Sternen`:''}">${[1,2,3,4,5].map(k=>`<button data-a="star" data-k="${k}" class="${k<=n?'on':''}" aria-pressed="${k===n}" aria-label="${k} ${k===1?'Stern':'Sterne'}"${k===n?' title="Noch einmal antippen nimmt die Bewertung zurück"':''}>${STAR}</button>`).join('')}</div><button data-a="cooked" class="done" aria-pressed="${!!r.gekocht}">Erfolgreich gekocht</button></div>`};
 // Liste
 function hits(){
   const w=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),s=$('sort').value;
   let a=[...R].map(([id,r])=>({id,...r}));
-  if(tab==='Favoriten')a=a.filter(r=>r.fav);else if(tab==='Prüfen')a=a.filter(r=>r.pruefen);else if(tab!=='Alle')a=a.filter(r=>kat(r)===tab);
+  if(tab==='Favoriten')a=a.filter(r=>r.fav);else if(tab==='Gekocht')a=a.filter(r=>r.gekocht);else if(tab==='Prüfen')a=a.filter(r=>r.pruefen);else if(tab!=='Alle')a=a.filter(r=>kat(r)===tab);
   if(w.length)a=a.filter(r=>{const t=[r.titel,kat(r),r.notiz,r.quelle,...(r.tags||[]),...(r.zutaten||[])].join(' ').toLowerCase();return w.every(x=>t.includes(x))});
-  return a.sort(s==='az'?(x,y)=>String(x.titel).localeCompare(y.titel,'de'):s==='zeit'?(x,y)=>(x.zeit||1e9)-(y.zeit||1e9):(x,y)=>(y.erstellt||0)-(x.erstellt||0));
+  return a.sort(s==='az'?(x,y)=>String(x.titel).localeCompare(y.titel,'de'):s==='zeit'?(x,y)=>(x.zeit||1e9)-(y.zeit||1e9):s==='top'?(x,y)=>stars(y)-stars(x)||(y.erstellt||0)-(x.erstellt||0):(x,y)=>(y.erstellt||0)-(x.erstellt||0));
 }
 function drawList(){
   if(!loaded)return;
-  const all=[...R.values()],n={Alle:all.length,Favoriten:all.filter(r=>r.fav).length,'Prüfen':all.filter(r=>r.pruefen).length};
+  const all=[...R.values()],n={Alle:all.length,Favoriten:all.filter(r=>r.fav).length,Gekocht:all.filter(r=>r.gekocht).length,'Prüfen':all.filter(r=>r.pruefen).length};
   for(const k in KAT)n[k]=all.filter(r=>kat(r)===k).length;
   if(!n[tab])tab='Alle';
   $('tabs').innerHTML=Object.keys(n).filter(k=>k==='Alle'||n[k]).map(k=>`<button data-a="tab" data-k="${k}" aria-pressed="${k===tab}">${k} <small>${n[k]}</small></button>`).join('');
   const a=hits();$('empty').hidden=!!all.length;$('foot').hidden=false;
   $('msg').hidden=!all.length||!!a.length;if(all.length&&!a.length)$('msg').textContent='Nichts gefunden. Versuch es mit einem anderen Wort oder einer anderen Kategorie.';
-  $('grid').innerHTML=a.map(r=>`<a class="card" href="#rezept-${esc(r.id)}">${pic(r)}${r.offen?'<span class="badge">Wartet auf Claude</span>':r.pruefen?'<span class="badge">Bitte prüfen</span>':''}${r.fav?`<span class="heart" title="Favorit">${HEART}</span>`:''}<h3>${esc(r.titel)}</h3><p class="hint">${esc([dur(r.zeit),kat(r)].filter(Boolean).join(', '))}</p></a>`).join('');
+  $('grid').innerHTML=a.map(r=>`<a class="card" href="#rezept-${esc(r.id)}">${pic(r)}${r.offen?'<span class="badge">Wartet auf Claude</span>':r.pruefen?'<span class="badge">Bitte prüfen</span>':''}${r.fav?`<span class="heart" title="Favorit">${HEART}</span>`:''}<h3>${esc(r.titel)}</h3><p class="hint">${esc([dur(r.zeit),kat(r)].filter(Boolean).join(', '))}</p>${mark(r)}</a>`).join('');
   $('count').textContent=all.length===1?'1 Rezept im Kasten':all.length+' Rezepte im Kasten';
 }
 
@@ -251,7 +261,7 @@ function drawDet(){
   <div class="more" style="margin-top:0">${r.bilder?.length?`<div class="shots big">${r.bilder.map((b,i)=>`<button data-a="zoom" data-k="${esc(b)}" aria-label="Bild ${i+1} vergrößern"><img data-b="${esc(b)}" alt=""></button>`).join('')}</div>`:''}${r.vorlage?`<div><h3>Text dazu</h3><p>${esc(r.vorlage)}</p></div>`:''}${q?`<div><h3>Quelle</h3><p>${link?`<a href="${esc(q)}" target="_blank" rel="noopener">${esc(q)}</a>`:esc(q)}</p></div>`:''}</div>`;return}
   $('det').innerHTML=`<div class="bar"><a class="btn" style="border-color:transparent" href="#alle">← Alle Rezepte</a><button data-a="fav" aria-pressed="${!!r.fav}">Favorit</button><button data-a="edit">Bearbeiten</button><button data-a="del">Löschen</button></div>
   ${r.pruefen?'<div class="check"><p><b>Automatisch ausgelesen.</b> Vergleiche kurz Mengen und Zeiten mit dem Original.</p><button data-a="ok">Passt so</button></div>':''}
-  <div class="hero"><div><h2>${esc(r.titel)}</h2><p class="facts">${esc([kat(r),dur(r.zeit)].filter(Boolean).join(', '))}</p>${r.tags?.length?`<p class="hint tags">${esc(r.tags.join(', '))}</p>`:''}</div>${pic(r)}</div>
+  <div class="hero"><div><h2>${esc(r.titel)}</h2><p class="facts">${esc([kat(r),dur(r.zeit)].filter(Boolean).join(', '))}</p>${r.tags?.length?`<p class="hint tags">${esc(r.tags.join(', '))}</p>`:''}${rate(r)}</div>${pic(r)}</div>
   <div class="cook"><section class="ing"><h3>Zutaten</h3><div class="port"><button data-a="minus" aria-label="Weniger">−</button><output>${esc(fmt(p))}</output><button data-a="plus" aria-label="Mehr">+</button><span>${esc(r.portionen>0?r.einheit||'Portionen':'× die Menge')}</span></div>${li?`<ul>${li}</ul><button data-a="copy" style="margin-top:14px;border-color:currentColor">Zutaten kopieren</button> <button data-a="copyAll" style="margin-top:8px;border-color:currentColor">Ganzes Rezept kopieren</button>`:'<p>Noch keine Zutaten eingetragen.</p>'}</section>
   <section><h3>Zubereitung</h3>${st?`<ol class="steps">${st}</ol>`:'<p style="margin-top:12px">Noch keine Schritte eingetragen.</p>'}
   <div class="more">${r.notiz?`<div><h3>Notizen</h3><p>${esc(r.notiz)}</p></div>`:''}${q?`<div><h3>Quelle</h3><p>${link?`<a href="${esc(q)}" target="_blank" rel="noopener">${esc(q)}</a>`:esc(q)}</p></div>`:''}${r.bilder?.length?`<div><h3>Original</h3><div class="shots">${r.bilder.map((b,i)=>`<button data-a="zoom" data-k="${esc(b)}" aria-label="Originalbild ${i+1} vergrößern"><img data-b="${esc(b)}" alt=""></button>`).join('')}</div></div>`:''}</div></section></div>`;
@@ -269,6 +279,8 @@ function route(){
 // Speichern
 const DBERR={quota_exceeded:'Der Speicher ist voll. Lösche alte Rezepte und versuch es noch einmal.',invalid_argument:'Du darfst hier nur lesen, oder das Rezept ist zu lang.',resource_exhausted:'Zu viele Änderungen auf einmal. Warte kurz und versuch es noch einmal.'};
 const why=e=>DBERR[e?.code]||e?.text||'Die Verbindung hat nicht geklappt. Versuch es gleich noch einmal.';
+// Nach dem Speichern wird die Ansicht neu gezeichnet: Fokus zurück auf den angetippten Knopf
+const back=sel=>setTimeout(()=>{if(!$('det').contains(document.activeElement))$('det').querySelector(sel)?.focus({preventScroll:true})},60);
 async function patch(id,d){try{await db.doc('rezepte/'+id).update(d);return true}catch(e){toast('Nicht gespeichert. '+why(e));return false}}
 const newId=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const used=(a,not)=>[...R].some(([id,r])=>id!==not&&(r.cover===a||r.bilder?.includes(a)));
@@ -535,6 +547,8 @@ const ACT={
   tab:b=>{tab=b.dataset.k;drawList();$('tabs').querySelector('[aria-pressed=true]')?.focus()},
   tick:b=>{const t=ticks[cur()],k=b.dataset.k,on=!t.has(k);on?t.add(k):t.delete(k);b.setAttribute('aria-pressed',on)},
   minus:()=>stepP(cur(),-1),plus:()=>stepP(cur(),1),
+  async star(b){const id=cur(),k=+b.dataset.k;await patch(id,{sterne:stars(R.get(id))===k?0:k});back(`[data-a=star][data-k="${k}"]`)},
+  async cooked(b){const id=cur();b.disabled=true;if(!await patch(id,{gekocht:!R.get(id).gekocht}))b.disabled=false;back('[data-a=cooked]')},
   async fav(b){const id=cur();b.disabled=true;await patch(id,{fav:!R.get(id).fav});b.disabled=false},
   async ok(b){b.disabled=true;if(!await patch(cur(),{pruefen:false}))b.disabled=false},
   edit:()=>openEdit(cur(),R.get(cur())),
