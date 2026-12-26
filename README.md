@@ -35,11 +35,16 @@ TikTok: Ein Link allein reicht nicht, denn TikTok gibt den Rezepttext dazu nicht
 
 Unter Windows: In Edge oder Chrome auf das Installieren-Symbol in der Adressleiste klicken.
 
-## 5. Rezepte auslesen
+## 5. Automatisch auslesen
 
-**Mit eurem eigenen Claude (empfohlen):** Bilder auswählen, „An Claude schicken“, im „Teilen“-Menü Claude wählen und abschicken. Claude antwortet mit einem Block. Dort „Kopieren“ tippen, zurück in der App „Antwort einfügen“. Das läuft über euer vorhandenes Claude-Konto.
+1. Auf https://console.mistral.ai registrieren und unter „API Keys“ einen Schlüssel erstellen. Der kostenlose Modus reicht, eine Kreditkarte ist nicht nötig.
+2. In der App unter „Einstellungen“ bei „KI-Schlüssel“ einfügen und speichern. Verbundene Geräte bekommen ihn beim nächsten Abgleich von selbst.
 
-**Automatisch mit Claude-API-Schlüssel:** ohne Umweg, wird nach Verbrauch abgerechnet, unabhängig vom Claude-Abo.
+Danach: Screenshots teilen, „Rezepte“ antippen, fertig. Mengen kurz prüfen, KI macht Fehler.
+
+Der Mistral-Schlüssel steht dafür in `einstellungen.json` im privaten Repository. Im kostenlosen Modus kann Mistral die Bilder zum Training nutzen, das lässt sich im Konto abschalten. Also keine privaten Fotos hineingeben.
+
+Ohne Schlüssel geht es über die Claude-App: „An Claude schicken“, dort den Block kopieren, zurück und „Antwort einfügen“. Ein Claude-API-Schlüssel (sk-ant-…) funktioniert ebenfalls und wird nach Verbrauch abgerechnet.
 
 ## Alternative: OneDrive statt GitHub
 

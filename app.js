@@ -16,7 +16,7 @@ const ls = {
   get(k) { try { return JSON.parse(localStorage.getItem('rk.' + k)); } catch { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem('rk.' + k) : localStorage.setItem('rk.' + k, JSON.stringify(v)); } catch {} },
 };
-let cfg = { art: 'github', gh: '', repo: REPO, client: '', link: '', key: '', ...ls.get('cfg') };
+let cfg = { art: 'github', gh: '', repo: REPO, client: '', link: '', key: '', modell: '', ...ls.get('cfg') };
 const linked = () => cfg.art === 'github' ? !!(cfg.gh && cfg.repo) : !!(cfg.client && (tok || returning));
 const ORT = () => cfg.art === 'github' ? 'GitHub' : 'OneDrive';
 const saveCfg = c => { cfg = { ...cfg, ...c }; ls.set('cfg', cfg); };
@@ -182,6 +182,12 @@ const github = {
     const tree = (await hub('/git/commits/' + sha)).tree.sha, t = await hub(`/git/trees/${tree}?recursive=1`), map = new Map();
     for (const i of t.tree) { const n = i.type === 'blob' && i.path.match(/^rezepte\/([\w-]{3,60})\.json$/); if (n) map.set(n[1], { tag: i.sha, load: async () => check(await (await hub('/git/blobs/' + i.sha, null, 'GET', true)).json(), i.path) }); }
     seen = { sha, tree, map };
+    const e = t.tree.find(i => i.path === 'einstellungen.json');
+    if (e && e.sha !== ls.get('einst') && !ls.get('einstNeu')) try {
+      const k = String((await (await hub('/git/blobs/' + e.sha, null, 'GET', true)).json()).mistral || '');
+      if (!istClaude(cfg.key) && k !== cfg.key && /^[\w-]{0,200}$/.test(k)) { saveCfg({ key: k, modell: '' }); hints(); }
+      ls.set('einst', e.sha);
+    } catch {}
     return map;
   },
   // Alle Änderungen eines Abgleichs landen in einem Commit
@@ -189,14 +195,14 @@ const github = {
     const { sha, tree } = seen, tags = new Map(), entries = [];
     const have = new Set((await hub(`/git/trees/${tree}?recursive=1`)).tree.map(i => i.path));
     await pool(ops, async o => {
-      const path = o.dir + '/' + o.name, e = { path, mode: '100644', type: 'blob', sha: null };
+      const path = (o.dir ? o.dir + '/' : '') + o.name, e = { path, mode: '100644', type: 'blob', sha: null };
       if (o.body != null) { e.sha = (await hub('/git/blobs', o.dir === 'bilder' ? { content: await toB64(o.body), encoding: 'base64' } : { content: o.body, encoding: 'utf-8' })).sha; tags.set(o.name, e.sha); }
       else if (!have.has(path)) return;
       entries.push(e);
     });
     if (!entries.length) return tags;
-    const neu = await hub('/git/trees', { base_tree: tree, tree: entries }), n = ops.filter(o => o.dir === 'rezepte').length, b = ops.length - n;
-    const c = await hub('/git/commits', { message: [n && `${n} ${n === 1 ? 'Rezept' : 'Rezepte'}`, b && `${b} ${b === 1 ? 'Bild' : 'Bilder'}`].filter(Boolean).join(', ') + ' geändert', tree: neu.sha, parents: [sha] });
+    const neu = await hub('/git/trees', { base_tree: tree, tree: entries }), n = ops.filter(o => o.dir === 'rezepte').length, b = ops.filter(o => o.dir === 'bilder').length;
+    const c = await hub('/git/commits', { message: [n && `${n} ${n === 1 ? 'Rezept' : 'Rezepte'}`, b && `${b} ${b === 1 ? 'Bild' : 'Bilder'}`].filter(Boolean).join(', ').replace(/$/, ' geändert').replace(/^ geändert$/, 'Einstellungen geändert'), tree: neu.sha, parents: [sha] });
     seen = null;
     try { await hub('/git/refs/heads/' + branch, { sha: c.sha, force: false }, 'PATCH'); }
     catch (e) { throw e.status === 422 || e.status === 409 ? { again: true } : e; } // Die andere Person war schneller: neu abgleichen
@@ -276,6 +282,10 @@ async function sync() {
       if (was === 'weg' || x?.blob) ops.push({ dir: 'bilder', name: id + '.jpg', body: x?.blob ?? null });
       after.push(() => { const q = ls.get('bilder') || {}; if (q[id] === was) { delete q[id]; ls.set('bilder', q); } });
     }
+    if (cfg.art === 'github' && ls.get('einstNeu')) {
+      ops.push({ dir: '', name: 'einstellungen.json', body: JSON.stringify({ mistral: istClaude(cfg.key) ? '' : cfg.key }, null, 1) });
+      after.push(tags => { ls.set('einst', tags.get('einstellungen.json')); ls.set('einstNeu', null); });
+    }
     // Schutz: Fehlt im Speicher plötzlich sehr viel, wird hier nichts gelöscht
     const known = [...recs.values()].filter(x => x.tag && !x.dirty && !x.del), gone = known.filter(x => !rem.has(x.id));
     const alarm = gone.length > Math.max(3, known.length / 2);
@@ -308,23 +318,48 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) soon
 setInterval(() => { if (!document.hidden && linked()) sync(); }, 45000);
 
 // ---------- Auslesen ----------
-// Nur mit eigenem API-Schlüssel. Sonst läuft das Auslesen über die Claude-App, siehe toClaude() in index.html.
+// Automatisch mit KI-Schlüssel: Mistral (kostenloser Modus) oder Claude (nach Verbrauch), erkannt am Schlüssel.
+// Ohne Schlüssel läuft es über die Claude-App, siehe toClaude() in index.html.
+const istClaude = k => /^sk-ant-/.test(k);
 const toB64 = blob => new Promise((ok, no) => { const r = new FileReader; r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
-async function ask(prompt, o) {
-  const content = [];
-  for (const i of o.images || []) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await toB64(i) } });
-  content.push({ type: 'text', text: prompt });
+async function frage(url, init, name, tries = 0) {
   let r;
-  try {
-    r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: MODEL, max_tokens: 16000, messages: [{ role: 'user', content }] }) });
-  } catch (e) { throw o.signal?.aborted ? { code: 'cancelled' } : { text: 'Keine Verbindung zu Claude. Prüfe das Internet und versuch es noch einmal.' }; }
+  try { r = await fetch(url, init); }
+  catch { throw init.signal?.aborted ? { code: 'cancelled' } : { text: `Keine Verbindung zu ${name}. Prüfe das Internet und versuch es noch einmal.` }; }
+  // Im kostenlosen Modus sind nur wenige Anfragen je Sekunde erlaubt: kurz warten, höchstens dreimal
+  if ((r.status === 429 || r.status >= 500) && tries < 3) { await later(2500 * 2 ** tries); if (init.signal?.aborted) throw { code: 'cancelled' }; return frage(url, init, name, tries + 1); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw { text: r.status === 401 ? 'Der Claude-Schlüssel stimmt nicht. Prüfe ihn in den Einstellungen.' : r.status === 429 || r.status === 529 ? 'Claude ist gerade ausgelastet. Warte eine Minute und versuch es noch einmal.' : 'Claude meldet: ' + String(j.error?.message || r.status).slice(0, 300) };
-  const t = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), a = t.search(/[[{]/), z = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
-  try { return JSON.parse(t.slice(a, z + 1)); } catch { throw { code: 'invalid_json' }; }
+  if (r.ok) return j;
+  const t = j.error?.message || j.message || j.detail || r.status;
+  throw { status: r.status, text: r.status === 401 ? `Der Schlüssel für ${name} stimmt nicht. Prüfe ihn in den Einstellungen.` : r.status === 429 || r.status >= 500 ? `${name} ist gerade ausgelastet oder das kostenlose Kontingent ist verbraucht. Versuch es später noch einmal.` : `${name} meldet: ` + (typeof t === 'string' ? t : JSON.stringify(t)).slice(0, 300) };
+}
+const MISTRAL = 'https://api.mistral.ai/v1/', WAHL = ['mistral-medium-latest', 'mistral-large-latest', 'mistral-small-latest'];
+// Prüft den Schlüssel und sucht das beste Modell aus, das Bilder lesen kann
+async function modell(key) {
+  const l = (await frage(MISTRAL + 'models', { headers: { Authorization: 'Bearer ' + key } }, 'Mistral')).data || [];
+  const kann = l.filter(m => m.capabilities?.vision && m.capabilities?.completion_chat !== false), namen = new Set(kann.flatMap(m => [m.id, ...(m.aliases || [])]));
+  const m = WAHL.find(x => namen.has(x)) || kann.map(x => x.id).find(x => /medium|large|small/.test(x)) || kann[0]?.id;
+  if (!m) throw { text: 'Mit diesem Mistral-Schlüssel ist kein Modell verfügbar, das Bilder lesen kann.' };
+  return m;
+}
+async function ask(prompt, o) {
+  const bilder = await Promise.all((o.images || []).map(toB64)); let t, voll;
+  if (istClaude(cfg.key)) {
+    const content = [...bilder.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: prompt }];
+    const j = await frage('https://api.anthropic.com/v1/messages', { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: MODEL, max_tokens: 16000, messages: [{ role: 'user', content }] }) }, 'Claude');
+    t = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''); voll = j.stop_reason === 'max_tokens';
+  } else {
+    if (!cfg.modell) saveCfg({ modell: await modell(cfg.key) });
+    const content = [{ type: 'text', text: prompt }, ...bilder.map(b => ({ type: 'image_url', image_url: 'data:image/jpeg;base64,' + b }))];
+    const j = await frage(MISTRAL + 'chat/completions', { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify({ model: cfg.modell, temperature: 0, max_tokens: 16000, messages: [{ role: 'user', content }] }) }, 'Mistral').catch(e => { if (e.status === 400 || e.status === 404) saveCfg({ modell: '' }); throw e; });
+    const c = j.choices?.[0], m = c?.message?.content;
+    t = Array.isArray(m) ? m.filter(x => x.type === 'text').map(x => x.text).join('') : String(m || ''); voll = c?.finish_reason === 'length';
+  }
+  const a = t.search(/\[\s*(?:\{|\])|\{\s*"/), z = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
+  try { if (voll || a < 0) throw 0; return JSON.parse(t.slice(a, z + 1)); } catch { throw { code: 'invalid_json' }; }
 }
 const sample = async () => ({ text: '' });
-sample.limits = async () => ({ images: { maxCount: 10 } });
+sample.limits = async () => ({ images: { maxCount: istClaude(cfg.key) ? 10 : 8 } });
 sample.json = (prompt, o) => ask(prompt, o);
 
 // ---------- Vom Android-Menü „Teilen“ ----------
@@ -372,8 +407,8 @@ function state(s, t = '') {
   $('setS').textContent = line + (t ? '. ' + t : '');
 }
 function hints() {
-  $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal.' : 'Bis zu 10 Bilder auf einmal.');
-  $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
+  $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal, auch von mehreren Rezepten.' : 'Bis zu 10 Bilder auf einmal.');
+  $('kiAn').hidden = !!cfg.key; $('bCl').hidden = !!cfg.key; $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
 }
 const show = () => { const g = $('sA').value === 'github'; $('gGH').hidden = !g; $('gOD').hidden = g; };
 const act = {
@@ -381,6 +416,16 @@ const act = {
   conn() { st[0] === 'anmelden' ? login() : act.set(); },
   async setSave() {
     const v = i => $(i).value.trim(), err = t => { $('setE').textContent = t; }, art = v('sA'), key = v('sK');
+    if (key !== cfg.key) {
+      if (key && !/^[\w-]{20,200}$/.test(key)) return err('Der KI-Schlüssel ist unvollständig. Kopiere ihn noch einmal ganz.');
+      let m = '';
+      if (key && !istClaude(key)) {
+        $('sGo').disabled = true; $('sGo').textContent = 'KI wird geprüft …';
+        try { m = await modell(key); } catch (e) { return err(e.text || 'Der KI-Schlüssel ließ sich nicht prüfen.'); } finally { $('sGo').disabled = false; $('sGo').textContent = 'Speichern und verbinden'; }
+      }
+      const war = cfg.key; saveCfg({ key, modell: m });
+      if (!istClaude(key) && !(istClaude(war) && !key)) ls.set('einstNeu', true);
+    }
     const moved = art !== cfg.art || (art === 'github' ? v('sP') !== cfg.repo : v('sO') !== cfg.link);
     if (art === 'github') {
       const gh = v('sG'), repo = v('sP').replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/*$/, '');
