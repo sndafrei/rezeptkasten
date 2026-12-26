@@ -416,7 +416,7 @@ function state(s, t = '') {
 }
 function hints() {
   $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal.' : 'Bis zu 10 Bilder auf einmal.');
-  $('bRead').textContent = cfg.key ? 'Auslesen und speichern' : 'Auf dem Gerät lesen'; $('bRead').classList.toggle('main', !!cfg.key);
+  $('bRead').hidden = !cfg.key; $('bDev').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
 }
 const show = () => { const g = $('sA').value === 'github'; $('gGH').hidden = !g; $('gOD').hidden = g; };
 const act = {

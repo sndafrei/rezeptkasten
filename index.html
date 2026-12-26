@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#ffd23f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 <style>
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
 @font-face{font-family:Gabarito;src:url(fonts/gabarito-700.woff2) format('woff2');font-weight:600 700;font-display:swap}
@@ -125,7 +125,7 @@ dialog{border:0;padding:0;border-radius:18px;width:min(680px,calc(100vw - 24px))
 dialog::backdrop{background:#1c0d1bb8}
 dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weight:800}dialog h3{font-size:21px;font-weight:700;margin-top:6px}
 .end{position:sticky;bottom:0;background:var(--bg);padding:14px 22px;border-top:2px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}.end>.bare{margin-right:auto}
-.cl{display:grid;gap:8px;justify-items:center;text-align:center;border:2px solid var(--line);border-radius:14px;padding:16px}
+.cl{display:grid;gap:2px;justify-items:center;text-align:center;border:2px solid var(--line);border-radius:14px;padding:16px}
 .drop{background:var(--box);color:var(--boxink);border-radius:14px;padding:26px 18px;text-align:center;display:grid;gap:8px;justify-items:center;border:3px dashed transparent}.drag .drop{border-color:currentColor}
 .th{display:flex;flex-wrap:wrap;gap:10px}.th:empty{display:none}.th div{position:relative;width:84px;height:112px}.th img,.th video{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:10px;border:2px solid var(--line)}
 .th button{position:absolute;right:-4px;top:-4px;width:44px;height:44px;padding:0;border:0;background:none}.th button span{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:17px;line-height:1}
@@ -141,9 +141,9 @@ dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weig
     <div class="drop"><button class="main" data-a="pick">Bilder oder Videos auswählen</button><p id="addHint"></p></div>
     <input type="file" id="addF" accept="image/*,video/*" multiple hidden><div class="th" id="addT"></div>
     <label>Text oder Link dazu<textarea id="addX" rows="4" placeholder="Rezepttext aus Webseite oder WhatsApp. Ein Link wird als Quelle gespeichert."></textarea></label>
-    <div class="cl"><button class="main" data-a="toClaude" id="bCl">An Claude schicken</button><p class="hint">Jeder mit seinem eigenen Claude, ohne Zusatzkosten. Claude liest auch Schrift auf Fotos.</p><button class="bare" data-a="fromClaude">Antwort von Claude einfügen</button></div>
+    <div class="cl"><b>Andere Wege</b><button class="bare" data-a="fromClaude">Antwort von Claude einfügen</button><button class="bare" data-a="read" id="bDev">Auf dem Gerät lesen (ungenauer)</button><button class="bare" data-a="manual">Selbst eintippen</button></div>
     <p class="err" id="addE" role="alert"></p></div>
-    <div class="end"><button class="bare" data-a="close">Abbrechen</button><button data-a="manual">Selbst eintippen</button><button class="main" data-a="read" id="bRead">Auslesen und speichern</button></div></div>
+    <div class="end"><button class="bare" data-a="close">Abbrechen</button><button class="main" data-a="read" id="bRead" hidden>Auslesen und speichern</button><button class="main" data-a="toClaude" id="bCl">An Claude schicken</button></div></div>
   <div id="busy" hidden><svg class="pot" viewBox="0 0 64 64" aria-hidden="true"><path class="s" d="M24 20q-4-5 0-9t0-8"/><path class="s s2" d="M38 20q-4-5 0-9t0-8"/><path d="M12 28h40v20a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8zM6 34h6M52 34h6"/></svg><h2 id="busyH" role="status">Wird ausgelesen</h2><p class="hint" id="busyP">Das dauert meist 10 bis 60 Sekunden.</p><button data-a="stop" id="bStop">Abbrechen</button></div>
 </dialog>
 <dialog id="edit" aria-labelledby="edH"><form id="edF" novalidate>
