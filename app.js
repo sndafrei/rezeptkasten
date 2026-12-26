@@ -308,7 +308,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) soon
 setInterval(() => { if (!document.hidden && linked()) sync(); }, 45000);
 
 // ---------- Auslesen ----------
-// Mit Claude-Schlüssel: direkte Anfrage an die Claude-API. Ohne: Texterkennung auf dem Gerät.
+// Nur mit eigenem API-Schlüssel. Sonst läuft das Auslesen über die Claude-App, siehe toClaude() in index.html.
 const toB64 = blob => new Promise((ok, no) => { const r = new FileReader; r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
 async function ask(prompt, o) {
   const content = [];
@@ -323,52 +323,9 @@ async function ask(prompt, o) {
   const t = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), a = t.search(/[[{]/), z = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
   try { return JSON.parse(t.slice(a, z + 1)); } catch { throw { code: 'invalid_json' }; }
 }
-let ocrWorker;
-async function ocr(images, signal) {
-  const base = home + 'ocr/';
-  if (!self.Tesseract) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'tesseract.min.js'; s.onload = ok; s.onerror = () => no({ text: 'Die Texterkennung konnte nicht geladen werden. Prüfe das Internet.' }); document.head.append(s); });
-  ocrWorker ??= Tesseract.createWorker('deu', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false });
-  const w = await ocrWorker.catch(() => { ocrWorker = null; throw { text: 'Die Texterkennung ist auf diesem Gerät nicht gestartet.' }; });
-  const pages = [];
-  for (const i of images) {
-    if (signal?.aborted) throw { code: 'cancelled' };
-    const { c, foto } = await sharp(i), d = (await w.recognize(c, {}, { text: true, blocks: true })).data, L = [];
-    for (const b of d.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) {
-      // Bei Fotos liegt rechts die Leiste mit Herz und Zahlen
-      const t = l.words.filter(x => !foto || x.bbox.x0 < c.width * .84).map(x => x.text).join(' ').trim();
-      if (l.confidence >= (foto ? 77 : 70) && (t.match(/\p{L}/gu) || []).length >= (foto ? 4 : 3) && !MUELL.test(t)) L.push(t);
-    }
-    const k = L.findIndex(x => x.startsWith('#'));
-    pages.push({ foto, titel: foto && k > 0 ? L[k - 1].replace(/[^\p{L}\d)!?]+$/u, '') : '', lines: foto && k > 0 ? L.slice(0, k - 1) : L.filter(x => !x.startsWith('#')) });
-  }
-  return pages;
-}
-const MUELL = /finde ähnliche inhalte|kommentar hinzuf|tiktok hat dieses|entdeckt|bildschirmfoto|\bFoto\b\W*\d*|^\W*suchen\W*$|^\W*(antworten|folgen|teilen|gefällt mir|mehr anzeigen|weniger)\W*$/i;
-// Weiße Schrift auf Fotos freistellen, dunkle Schrift auf Hell bleibt wie sie ist
-async function sharp(blob) {
-  const b = await createImageBitmap(blob), k = Math.min(2.4, Math.max(1, 1400 / b.width)), c = document.createElement('canvas');
-  c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
-  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, c.width, c.height); b.close();
-  const d = g.getImageData(0, 0, c.width, c.height), p = d.data; let hell = 0;
-  for (let i = 0; i < p.length; i += 4) if (Math.min(p[i], p[i + 1], p[i + 2]) > 205) hell++;
-  const foto = hell < p.length / 4 * .45;
-  if (foto) { for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.min(p[i], p[i + 1], p[i + 2]) > 205 ? 0 : 255; g.putImageData(d, 0, 0); }
-  return { c, foto };
-}
-// Bilderstrecke ohne Überschriften: jedes Bild ist ein Schritt
-function strecke(pages) {
-  const s = pages.filter(p => p.lines.length).map(p => p.lines.join(' ')), t = pages.map(p => p.titel).filter(Boolean).sort((a, b) => b.length - a.length)[0];
-  return s.join('').length < 25 ? null : { titel: t || 'Neues Rezept', zutaten: [], schritte: s, tags: [], bilder: [], notiz: 'Vom Gerät gelesen, Zutaten bitte ergänzen.' };
-}
 const sample = async () => ({ text: '' });
-sample.limits = async () => ({ images: { maxCount: cfg.key ? 10 : 99 } });
-sample.json = async (prompt, o) => {
-  if (cfg.key) return ask(prompt, o);
-  const pages = o.images?.length ? await ocr(o.images, o.signal) : [], text = [o.text, ...pages.map(p => p.lines.join('\n'))].filter(Boolean).join('\n');
-  const r = pages.some(p => p.foto) && !/zutaten|zubereitung/i.test(text) ? strecke(pages) : parse(text);
-  if (o.signal?.aborted) throw { code: 'cancelled' };
-  return r && [...(r.zutaten || []), ...(r.schritte || [])].join('').length >= 15 ? [r] : [];
-};
+sample.limits = async () => ({ images: { maxCount: 10 } });
+sample.json = (prompt, o) => ask(prompt, o);
 
 // ---------- Vom Android-Menü „Teilen“ ----------
 async function shared() {
@@ -416,7 +373,7 @@ function state(s, t = '') {
 }
 function hints() {
   $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal.' : 'Bis zu 10 Bilder auf einmal.');
-  $('bRead').hidden = !cfg.key; $('bDev').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
+  $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
 }
 const show = () => { const g = $('sA').value === 'github'; $('gGH').hidden = !g; $('gOD').hidden = g; };
 const act = {
@@ -473,7 +430,13 @@ function boot() {
     } catch {}
   }
   navigator.storage?.persist?.().catch(() => {});
-  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  // Neue Version übernehmen, auch wenn die App lange offen war. Nie mitten in einer Eingabe.
+  const sw = navigator.serviceWorker;
+  if (sw) {
+    let neu = false; const hatte = !!sw.controller, laden = () => { if (neu && !document.querySelector('dialog[open]')) location.reload(); };
+    sw.addEventListener('controllerchange', () => { if (hatte) { neu = true; laden(); } });
+    sw.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => { if (document.hidden) return; laden(); reg.update().catch(() => {}); })).catch(() => {});
+  }
   sync();
 }
 
@@ -481,32 +444,4 @@ self.App = { act, boot, shared, draftDone, pend, answer, picture, hasKey: () => 
 self.claude = {
   use: async n => ({ db, assets, sample, downloads: { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } } })[n] ?? null,
 };
-
-// ---------- Rezepttext ohne KI zerlegen ----------
-function parse(text) {
-  const EIN = '(?:kg|g|gr|gramm|mg|ml|cl|dl|l|liter|el|tl|prisen?|stück|stk|dosen?|becher|bund|zehen?|pck|päckchen|packungen?|tassen?|scheiben?|handvoll|spritzer|würfel)';
-  const MENGE = new RegExp('^(?:ca\\.?\\s*)?(?:\\d|[½¼¾⅓⅔⅛])[\\d\\s.,/½¼¾⅓⅔⅛–-]*(?:' + EIN + '\\b\\.?)?\\s*\\p{L}', 'iu');
-  const Z = /^\W*(?:die\s+)?zutaten(?:liste)?\b[^:\n]{0,40}:?/i, A = /^\W*(?:zubereitung|anleitung|so geht'?s|schritte|und so geht'?s|arbeitsschritte)\b[^:\n]{0,25}:?/i;
-  let L = String(text).replace(/\s(?=(?:zutaten|zubereitung|anleitung)\b[^.:\n]{0,40}:)/gi, '\n').replace(/\s*[•▪●◦✔➡]\s*/g, '\n').replace(/#[\p{L}\d_]+/gu, '').split(/\r?\n/).map(x => x.replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '').replace(/^[\s\-–*>|·]+|[\s|]+$/g, '').trim()).filter(x => /[\p{L}\d]{2}/u.test(x) && !/^https?:\S+$/.test(x));
-  const port = String(text).match(/(\d{1,2})(?:\s*[-–]\s*\d{1,2})?\s*(Portionen|Personen|Stück|Muffins)/i), min = String(text).match(/(?:gesamtzeit|zubereitungszeit|dauer|arbeitszeit)\D{0,12}(\d{1,3})\s*(min|std|stunden)/i);
-  let mode = '', titel = '', zut = [], sch = [], rest = [];
-  for (let x of L) {
-    let m;
-    x = x.replace(/^(\d[\d.,]*)\s*\|\s+(?=\p{L})/u, '$1 l ').replace(/^%\s*(?=(?:TL|EL|l|kg|Bund|Zwiebel)\b)/i, '? '); // häufige Lesefehler; unklare Brüche bleiben als ? sichtbar
-    if (m = x.match(Z)) { mode = 'z'; x = x.slice(m[0].length).trim(); if (!x) continue; }
-    else if (m = x.match(A)) { mode = 'a'; x = x.slice(m[0].length).trim(); if (!x) continue; }
-    if (mode === 'a') sch.push(x);
-    else if (MENGE.test(x) && x.length < 90 && !/^\d{1,2}[.)]\s/.test(x)) { zut.push(x); if (!mode) mode = 'm'; }
-    else if (mode === 'z' && x.length < 60 && !/[.!?]$/.test(x)) zut.push(x);
-    else if (mode === 'z' || mode === 'm') sch.push(x);
-    else rest.push(x);
-  }
-  titel = rest.find(x => x.length > 3 && x.length < 90 && /\p{L}{4}/u.test(x)) || rest[0]?.slice(0, 80) || '';
-  // Umgebrochene Zeilen zu Sätzen verbinden
-  const s = [];
-  for (const x of sch) { const p = s.at(-1); if (p && !/[.!?:]$/.test(p) && !/^\d{1,2}[.)]\s/.test(x)) s[s.length - 1] = p.endsWith('-') ? p.slice(0, -1) + x : p + ' ' + x; else s.push(x); }
-  if (!zut.length && !s.length) return null;
-  return { titel: titel || 'Neues Rezept', kategorie: '', portionen: port ? +port[1] : null, einheit: port ? port[2] : '', zeit: min ? +min[1] * (/^min/i.test(min[2]) ? 1 : 60) : null, zutaten: zut, schritte: s, tags: [], notiz: '', quelle: '', bilder: [], foto: null };
-}
-self.App.parse = parse;
 }

@@ -7,7 +7,7 @@ Die App braucht eine Webadresse mit https. Dort liegt nur der Programmcode. Die 
 ## 1. App ins Netz stellen (GitHub Pages, kostenlos)
 
 1. Auf github.com ein neues Repository `rezeptkasten` anlegen, Sichtbarkeit **Public**. Öffentlich ist nur der Programmcode, keine Rezepte und keine Zugangsdaten.
-2. „uploading an existing file“ anklicken und den **Inhalt** des Ordners `rezeptkasten` hineinziehen, auch die Unterordner `fonts`, `icons` und `ocr`. Dann „Commit changes“.
+2. „uploading an existing file“ anklicken und den **Inhalt** des Ordners `rezeptkasten` hineinziehen, auch die Unterordner `fonts` und `icons`. Dann „Commit changes“.
 3. Settings, Pages, Source „Deploy from a branch“, Branch `main`, Ordner `/ (root)`, „Save“.
 4. Nach ein bis zwei Minuten läuft die App unter `https://sndafrei.github.io/rezeptkasten/`.
 
@@ -39,8 +39,6 @@ Unter Windows: In Edge oder Chrome auf das Installieren-Symbol in der Adressleis
 
 **Mit eurem eigenen Claude (empfohlen):** Bilder auswählen, „An Claude schicken“, im „Teilen“-Menü Claude wählen und abschicken. Claude antwortet mit einem Block. Dort „Kopieren“ tippen, zurück in der App „Antwort einfügen“. Das läuft über euer vorhandenes Claude-Konto.
 
-**Auf dem Gerät:** kostenlos und ohne Konto, aber ungenauer. Mengen und Zutaten müsst ihr meist ergänzen.
-
 **Automatisch mit Claude-API-Schlüssel:** ohne Umweg, wird nach Verbrauch abgerechnet, unabhängig vom Claude-Abo.
 
 ## Alternative: OneDrive statt GitHub
@@ -71,4 +69,4 @@ Microsoft fragt nach Zugriff auf alle Dateien, die du öffnen kannst. Eine enger
 - Jedes Rezept ist eine eigene Datei im Ordner `rezepte`, die Bilder liegen in `bilder`. Versehentlich Gelöschtes findet ihr im Verlauf des Repositorys oder im Papierkorb von OneDrive.
 - Neue Version einspielen: Dateien auf GitHub ersetzen. Beim übernächsten Öffnen ist sie aktiv.
 
-Enthaltene freie Software: Tesseract.js und Tesseract (Apache 2.0), Schriften Figtree und Gabarito (SIL OFL 1.1).
+Enthaltene freie Schriften: Figtree und Gabarito (SIL OFL 1.1).
