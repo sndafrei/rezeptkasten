@@ -84,7 +84,7 @@ footer p{margin-right:auto}footer button{font-size:15px}
     <p id="msg" role="status">Rezepte werden geladen …</p>
     <div id="empty" hidden>
       <div><h2>Weg mit der Screenshot-Sammlung</h2><p>Wirf Screenshots, Fotos, gespeicherte Kochvideos oder kopierten Text hinein. Die App liest Zutaten und Schritte aus, und du findest das Rezept später über jede Zutat wieder.</p>
-        <dl><div><dt>Am Windows-PC</dt><dd>Win + Umschalt + S drücken, Ausschnitt wählen, hier mit Strg + V einfügen.</dd></div><div><dt>Auf dem Android-Handy</dt><dd>In der Galerie auf „Teilen“ und „Rezepte“ tippen, oder hier auf „Rezept hinzufügen“.</dd></div><div><dt>Aus TikTok</dt><dd>In TikTok auf „Teilen“, „Mehr“ und „Rezepte“ tippen. Die App holt die Beschreibung zum Link. Steht das Rezept nur im Video, speichere es und füge es dazu.</dd></div></dl>
+        <dl><div><dt>Am Windows-PC</dt><dd>Win + Umschalt + S drücken, Ausschnitt wählen, hier mit Strg + V einfügen.</dd></div><div><dt>Auf dem Android-Handy</dt><dd>In der Galerie auf „Teilen“ und „Rezepte“ tippen, oder hier auf „Rezept hinzufügen“.</dd></div><div><dt>Aus TikTok</dt><dd>Beschreibung aufklappen, Screenshot machen, dort auf „Teilen“ und „Rezepte“ tippen. Teilst du vorher auch den Link, wird er als Quelle gespeichert.</dd></div></dl>
         <button class="main" data-a="add">Erstes Rezept hinzufügen</button></div>
       <svg viewBox="0 0 440 400" role="img" aria-label="Ein Handy-Screenshot wird zur Karteikarte"><rect width="440" height="400" rx="26" fill="#ffd23f"/><path d="M0 300h440v74a26 26 0 0 1-26 26H26a26 26 0 0 1-26-26z" fill="#f2b91d"/><g transform="rotate(-7 130 190)"><rect x="56" y="58" width="150" height="284" rx="22" fill="#2f1230"/><rect x="65" y="70" width="132" height="260" rx="13" fill="#fff"/><rect x="65" y="70" width="132" height="112" rx="13" fill="#d8321a"/><circle cx="131" cy="128" r="43" fill="#fff"/><circle cx="131" cy="128" r="33" fill="#ffe7a0"/><path d="M108 130q12-20 24-3t23-4M112 142q12-14 22-2t18-4M116 116q10-10 18 0t14-2" fill="none" stroke="#e89a10" stroke-width="5" stroke-linecap="round"/><circle cx="126" cy="120" r="7" fill="#d8321a"/><circle cx="143" cy="134" r="6" fill="#d8321a"/><path d="M130 106q12-10 18 2-10 8-18-2z" fill="#4f8a2b"/><path d="M80 204h84M80 224h102M80 240h92M80 256h98M80 272h60M80 296h100M80 312h76" stroke="#cdbccb" stroke-width="7" stroke-linecap="round"/></g><path d="M212 118q40-46 84-22" fill="none" stroke="#2f1230" stroke-width="7" stroke-linecap="round"/><path d="m284 78 17 20-25 9" fill="none" stroke="#2f1230" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><g transform="rotate(5 320 240)"><path d="M226 158h58q8 0 10-8l3-10q2-8 10-8h62q8 0 10 8l3 10q2 8 10 8h22v170H226z" fill="#2f1230" opacity=".18" transform="translate(7 9)"/><path d="M226 166a8 8 0 0 1 8-8h50q8 0 10-8l3-10q2-8 10-8h62q8 0 10 8l3 10q2 8 10 8h14a8 8 0 0 1 8 8v154a8 8 0 0 1-8 8H234a8 8 0 0 1-8-8z" fill="#fff"/><text x="338" y="153" text-anchor="middle" font-family="Gabarito,sans-serif" font-weight="700" font-size="15" fill="#2f1230">Pasta</text><path d="M244 184h126" stroke="#d8321a" stroke-width="9" stroke-linecap="round"/><path d="M262 212h70M262 234h96M262 256h58M262 278h84M262 300h64" stroke="#8b7088" stroke-width="6" stroke-linecap="round"/><g fill="#d8321a"><circle cx="246" cy="212" r="5"/><circle cx="246" cy="234" r="5"/><circle cx="246" cy="256" r="5"/><circle cx="246" cy="278" r="5"/><circle cx="246" cy="300" r="5"/></g></g></svg>
     </div>
@@ -138,7 +138,7 @@ dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weig
   <div id="addIn"><div class="in"><h2 id="addH">Rezept hinzufügen</h2>
     <div class="drop"><button class="main" data-a="pick">Bilder oder Videos auswählen</button><p id="addHint"></p></div>
     <input type="file" id="addF" accept="image/*,video/*" multiple hidden><div class="th" id="addT"></div>
-    <label>Text oder Link dazu<textarea id="addX" rows="4" placeholder="TikTok-Link oder Rezepttext aus Webseite oder WhatsApp"></textarea></label>
+    <label>Text oder Link dazu<textarea id="addX" rows="4" placeholder="Rezepttext aus Webseite oder WhatsApp. Ein Link wird als Quelle gespeichert."></textarea></label>
     <p class="err" id="addE" role="alert"></p></div>
     <div class="end"><button class="bare" data-a="close">Abbrechen</button><button data-a="manual">Selbst eintippen</button><button class="main" data-a="read" id="bRead">Auslesen und speichern</button></div></div>
   <div id="busy" hidden><svg class="pot" viewBox="0 0 64 64" aria-hidden="true"><path class="s" d="M24 20q-4-5 0-9t0-8"/><path class="s s2" d="M38 20q-4-5 0-9t0-8"/><path d="M12 28h40v20a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8zM6 34h6M52 34h6"/></svg><h2 id="busyH" role="status">Wird ausgelesen</h2><p class="hint" id="busyP">Das dauert meist 10 bis 60 Sekunden.</p><button data-a="stop" id="bStop">Abbrechen</button></div>
@@ -371,12 +371,10 @@ async function dish({f,part:p}){
 const str=(x,n=400)=>x==null||typeof x==='object'?'':String(x).trim().slice(0,n),arr=(x,n)=>Array.isArray(x)?x.map(y=>str(y,2000)).filter(Boolean).slice(0,n):[];
 const pos=x=>+x>0?Math.round(x*100)/100:null;
 async function read(){
-  let text=$('addX').value.trim();const err=t=>$('addE').textContent=t;err('');
+  const text=$('addX').value.trim(),err=t=>$('addE').textContent=t;err('');
   if(!files.length&&!text)return err('Wähle zuerst ein Bild oder Video oder füge Text ein.');
   if(!App.hasKey()&&files.some(isVid))return err('Videos kann die App nur mit einem Claude-Schlüssel lesen, siehe Einstellungen. Ohne Schlüssel nimm einen Screenshot der Beschreibung.');
-  const tt=text.match(LINK)?.[0]||'';
-  if(/tiktok\.com/.test(tt)&&text.length-tt.length<200){$('bRead').disabled=true;$('bRead').textContent='TikTok wird gefragt …';const t=await App.caption(tt);$('bRead').disabled=false;$('bRead').textContent='Auslesen und speichern';if(t)text=t+'\n'+tt}
-  if(!files.length&&/^https?:\/\/\S+$/.test(text))return err(/tiktok\.com/.test(text)?'TikTok hat die Beschreibung zu diesem Link nicht herausgegeben. Mach einen Screenshot der aufgeklappten Beschreibung und wähle ihn hier dazu aus. Der Link bleibt als Quelle stehen.':'Aus diesem Link allein kann die App nichts lesen. Kopiere den Text dazu oder mach einen Screenshot. Der Link bleibt als Quelle stehen.');
+  if(!files.length&&/^https?:\/\/\S+$/.test(text))return err(/tiktok\.com/.test(text)?'TikTok gibt zu einem Link keinen Rezepttext heraus. Mach einen Screenshot der aufgeklappten Beschreibung und teile ihn auch mit dieser App. Der Link bleibt als Quelle stehen.':'Aus diesem Link allein kann die App nichts lesen. Kopiere den Text dazu oder mach einen Screenshot. Der Link bleibt als Quelle stehen.');
   if(!db)return err('Die Rezepte sind noch nicht geladen. Warte einen Moment.');
   if(files.reduce((s,f)=>s+(isVid(f)?5:1),0)>20)return err('Das ist zu viel auf einmal. Nimm höchstens 20 Bilder oder 4 Videos und lies den Rest danach aus.');
   lim=await sample.limits();
@@ -510,7 +508,7 @@ async function start(s){
     const id=cur();if(id&&was&&shown===id&&R.get(id)===old)return;route();
   },()=>{clearTimeout(slow);$('msg').hidden=false;$('msg').textContent='Die Verbindung zu den Rezepten ist abgebrochen. Lade die Seite neu.'});
 }
-App.toast=toast;App.boot();
+App.toast=toast;App.boot();$('add').addEventListener('close',()=>App.draftDone());
 App.shared().then(p=>{if(!p)return;if(p.text)$('addX').value=p.text;if(!p.files?.length||!take(p.files))openAdd()}).catch(()=>{});
 start({});
 }

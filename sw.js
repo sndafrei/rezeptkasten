@@ -1,5 +1,5 @@
 // Hält die App offline verfügbar und nimmt Inhalte aus dem Android-Menü „Teilen“ an.
-const CACHE = 'rezeptkasten-1';
+const CACHE = 'rezeptkasten-2';
 const SHELL = ['./', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'fonts/figtree.woff2', 'fonts/gabarito-700.woff2', 'fonts/gabarito-800.woff2'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));

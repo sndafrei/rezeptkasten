@@ -262,17 +262,19 @@ sample.json = async (prompt, o) => {
   if (o.signal?.aborted) throw { code: 'cancelled' };
   return r ? [r] : [];
 };
-// TikTok gibt die Videobeschreibung über seine offizielle Einbettungs-Schnittstelle heraus
-async function caption(link) {
-  try { const r = await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(link)); const j = await r.json(); return String(j.title || '').slice(0, 8000); } catch { return ''; }
-}
 
 // ---------- Vom Android-Menü „Teilen“ ----------
 async function shared() {
   if (!location.hash.startsWith('#geteilt')) return null;
   history.replaceState(null, '', home + '#alle');
-  const x = await get('post', 'neu'); await del('post', 'neu'); return x || null;
+  // Kurz nacheinander Geteiltes gehört zusammen, zum Beispiel erst der Link, dann der Screenshot
+  const x = await get('post', 'neu'), alt = await get('post', 'entwurf'); await del('post', 'neu');
+  if (!x) return null;
+  const e = alt && Date.now() - alt.zeit < 15 * 6e4 ? alt : { text: '', files: [] };
+  const n = { id: 'entwurf', zeit: Date.now(), text: [e.text, x.text].filter((t, i, a) => t && a.indexOf(t) === i).join('\n'), files: [...e.files, ...(x.files || [])] };
+  await put('post', n); return n;
 }
+const draftDone = () => del('post', 'entwurf').catch(() => {});
 
 // ---------- Status und Einstellungen ----------
 const $ = i => document.getElementById(i);
@@ -326,7 +328,7 @@ function boot() {
   sync();
 }
 
-self.App = { act, boot, shared, caption, picture, hasKey: () => !!cfg.key, toast() {} };
+self.App = { act, boot, shared, draftDone, picture, hasKey: () => !!cfg.key, toast() {} };
 self.claude = {
   use: async n => ({ db, assets, sample, downloads: { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } } })[n] ?? null,
 };

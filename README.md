@@ -33,6 +33,8 @@ Microsoft fragt nach Zugriff auf alle Dateien, die du öffnen kannst. Eine enger
 
 App in Chrome öffnen, Menü, „Zum Startbildschirm hinzufügen“, „Installieren“. Danach steht „Rezepte“ auch im Menü „Teilen“ von TikTok, Galerie und Browser.
 
+TikTok: Ein Link allein reicht nicht, denn TikTok gibt den Rezepttext dazu nicht heraus. Klappe die Beschreibung auf, mach einen Screenshot und teile ihn mit „Rezepte“. Teilst du kurz vorher auch den Link, landet er als Quelle beim selben Rezept.
+
 Unter Windows: In Edge oder Chrome auf das Installieren-Symbol in der Adressleiste klicken.
 
 ## 5. Genauer auslesen (freiwillig)
