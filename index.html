@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#ffd23f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 <style>
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
 @font-face{font-family:Gabarito;src:url(fonts/gabarito-700.woff2) format('woff2');font-weight:600 700;font-display:swap}
@@ -84,7 +84,7 @@ footer p{margin-right:auto}footer button{font-size:15px}
   <section id="list">
     <p id="msg" role="status">Rezepte werden geladen …</p>
     <div id="empty" hidden>
-      <div><h2>Weg mit der Screenshot-Sammlung</h2><p>Wirf Screenshots, Fotos, gespeicherte Kochvideos oder kopierten Text hinein. Die App liest Zutaten und Schritte aus, und du findest das Rezept später über jede Zutat wieder.</p>
+      <div><h2>Weg mit der Screenshot-Sammlung</h2><p>Wirf Screenshots, Fotos, gespeicherte Kochvideos oder kopierten Text hinein. Zutaten und Schritte werden ausgelesen, und du findest das Rezept später über jede Zutat wieder.</p>
         <dl><div><dt>Am Windows-PC</dt><dd>Win + Umschalt + S drücken, Ausschnitt wählen, hier mit Strg + V einfügen.</dd></div><div><dt>Auf dem Android-Handy</dt><dd>In der Galerie auf „Teilen“ und „Rezepte“ tippen, oder hier auf „Rezept hinzufügen“.</dd></div><div><dt>Aus TikTok</dt><dd>Screenshots machen, dort auf „Teilen“ und „Rezepte“ tippen. Teilst du vorher auch den Link, wird er als Quelle gespeichert.</dd></div></dl>
         <button class="main" data-a="add">Erstes Rezept hinzufügen</button></div>
       <svg viewBox="0 0 440 400" role="img" aria-label="Ein Handy-Screenshot wird zur Karteikarte"><rect width="440" height="400" rx="26" fill="#ffd23f"/><path d="M0 300h440v74a26 26 0 0 1-26 26H26a26 26 0 0 1-26-26z" fill="#f2b91d"/><g transform="rotate(-7 130 190)"><rect x="56" y="58" width="150" height="284" rx="22" fill="#2f1230"/><rect x="65" y="70" width="132" height="260" rx="13" fill="#fff"/><rect x="65" y="70" width="132" height="112" rx="13" fill="#d8321a"/><circle cx="131" cy="128" r="43" fill="#fff"/><circle cx="131" cy="128" r="33" fill="#ffe7a0"/><path d="M108 130q12-20 24-3t23-4M112 142q12-14 22-2t18-4M116 116q10-10 18 0t14-2" fill="none" stroke="#e89a10" stroke-width="5" stroke-linecap="round"/><circle cx="126" cy="120" r="7" fill="#d8321a"/><circle cx="143" cy="134" r="6" fill="#d8321a"/><path d="M130 106q12-10 18 2-10 8-18-2z" fill="#4f8a2b"/><path d="M80 204h84M80 224h102M80 240h92M80 256h98M80 272h60M80 296h100M80 312h76" stroke="#cdbccb" stroke-width="7" stroke-linecap="round"/></g><path d="M212 118q40-46 84-22" fill="none" stroke="#2f1230" stroke-width="7" stroke-linecap="round"/><path d="m284 78 17 20-25 9" fill="none" stroke="#2f1230" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><g transform="rotate(5 320 240)"><path d="M226 158h58q8 0 10-8l3-10q2-8 10-8h62q8 0 10 8l3 10q2 8 10 8h22v170H226z" fill="#2f1230" opacity=".18" transform="translate(7 9)"/><path d="M226 166a8 8 0 0 1 8-8h50q8 0 10-8l3-10q2-8 10-8h62q8 0 10 8l3 10q2 8 10 8h14a8 8 0 0 1 8 8v154a8 8 0 0 1-8 8H234a8 8 0 0 1-8-8z" fill="#fff"/><text x="338" y="153" text-anchor="middle" font-family="Gabarito,sans-serif" font-weight="700" font-size="15" fill="#2f1230">Pasta</text><path d="M244 184h126" stroke="#d8321a" stroke-width="9" stroke-linecap="round"/><path d="M262 212h70M262 234h96M262 256h58M262 278h84M262 300h64" stroke="#8b7088" stroke-width="6" stroke-linecap="round"/><g fill="#d8321a"><circle cx="246" cy="212" r="5"/><circle cx="246" cy="234" r="5"/><circle cx="246" cy="256" r="5"/><circle cx="246" cy="278" r="5"/><circle cx="246" cy="300" r="5"/></g></g></svg>
@@ -113,7 +113,7 @@ footer p{margin-right:auto}footer button{font-size:15px}
 .steps .tick::before{content:counter(s);width:36px;height:36px;border:0;border-radius:50%;background:var(--red);color:#fff;font:700 18px/36px Gabarito,sans-serif;text-align:center;margin-top:-3px}
 .steps .tick[aria-pressed=true]::before{background:var(--soft);content:"✓"}
 .more{margin-top:26px;display:grid;gap:18px}.more p{white-space:pre-line;overflow-wrap:anywhere}.more a{color:var(--redink)}
-.shots{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.shots button{padding:0;width:92px;height:124px;border:2px solid var(--line);overflow:hidden}.shots img{width:100%;height:100%;object-fit:cover;object-position:top}
+.shots{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.shots button{padding:0;width:92px;height:124px;border:2px solid var(--line);overflow:hidden}.shots img{width:100%;height:100%;object-fit:cover;object-position:top}.shots.big{margin-top:0}.shots.big button{width:calc(33.333% - 7px);max-width:210px;height:auto;aspect-ratio:9/16}
 @media(max-width:700px){.hero,.cook{grid-template-columns:minmax(0,1fr)}.hero .pic{order:-1;aspect-ratio:16/10}}
 </style>
   <article id="det" hidden></article>
@@ -143,9 +143,10 @@ dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weig
     <label>Text oder Link dazu<textarea id="addX" rows="4" placeholder="Rezepttext aus Webseite oder WhatsApp. Ein Link wird als Quelle gespeichert."></textarea></label>
     <p id="kiAn" class="check" style="margin:0"><span style="flex:1 1 200px">Geht auch <b>automatisch</b> und kostenlos: einmal anmelden, danach liest die App selbst.</span><button data-a="ki">Verbinden</button></p>
     <ol class="cl" id="clH"><li>Unten auf <b>„An Claude schicken“</b> tippen, im Menü <b>Claude</b> wählen und die Nachricht dort absenden.</li><li>In Claude beim grauen Block auf <b>„Kopieren“</b> tippen.</li><li>Hierher zurück und auf <b>„Antwort einfügen“</b> tippen.</li></ol>
-    <div class="alt"><button class="bare" data-a="fromClaude">Antwort einfügen</button><button class="bare" data-a="manual">Selbst eintippen</button></div>
+    <p class="hint" id="korbH" hidden>Nach dem Speichern liest Claude das Rezept aus und trägt es nach, meist innerhalb einer Stunde. Die Bilder siehst du sofort.</p>
+    <div class="alt"><button class="bare" data-a="fromClaude" id="bAnt">Antwort einfügen</button><button class="bare" data-a="manual">Selbst eintippen</button></div>
     <p class="err" id="addE" role="alert"></p></div>
-    <div class="end"><button class="bare" data-a="close">Abbrechen</button><button class="main" data-a="toClaude" id="bCl">An Claude schicken</button><button class="main" data-a="read" id="bRead" hidden>Auslesen und speichern</button></div></div>
+    <div class="end"><button class="bare" data-a="close">Abbrechen</button><button class="main" data-a="toClaude" id="bCl">An Claude schicken</button><button class="main" data-a="read" id="bRead" hidden>Auslesen und speichern</button><button class="main" data-a="park" id="bPark" hidden>Speichern</button></div></div>
   <div id="busy" hidden><svg class="pot" viewBox="0 0 64 64" aria-hidden="true"><path class="s" d="M24 20q-4-5 0-9t0-8"/><path class="s s2" d="M38 20q-4-5 0-9t0-8"/><path d="M12 28h40v20a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8zM6 34h6M52 34h6"/></svg><h2 id="busyH" role="status">Wird ausgelesen</h2><p class="hint" id="busyP">Das dauert meist 10 bis 60 Sekunden.</p><button data-a="stop" id="bStop">Abbrechen</button></div>
 </dialog>
 <dialog id="edit" aria-labelledby="edH"><form id="edF" novalidate>
@@ -169,7 +170,7 @@ dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weig
   <label>Repository<input id="sP" autocomplete="off" spellcheck="false" placeholder="deinname/rezepte-daten"></label></div>
   <div id="gOD" style="display:grid;gap:12px"><label>Anwendungs-ID<input id="sC" autocomplete="off" spellcheck="false" placeholder="1a2b3c4d-1234-1234-1234-123456789abc"></label><p class="hint">Aus der App-Registrierung bei Microsoft. Weiterleitungsadresse dafür: <b id="sR" style="overflow-wrap:anywhere;user-select:all"></b></p>
   <label>Freigabelink des Ordners<input id="sO" type="url" autocomplete="off" placeholder="https://1drv.ms/f/…"></label><p class="hint">Nötig, wenn ihr verschiedene Microsoft-Konten habt. Leer lassen, wenn ihr dasselbe Konto benutzt.</p></div>
-  <div id="gKI" style="display:grid;gap:12px"><h3>Automatisch auslesen</h3>
+  <div id="gKI" style="display:grid;gap:12px"><h3>Auslesen</h3><p class="hint" id="korbS" hidden>Was ihr mit „Rezepte“ teilt oder hier hinzufügt, liest Claude aus und trägt es nach, meist innerhalb einer Stunde. Dafür ist auf diesem Gerät nichts einzurichten.</p><h3 id="kiH" style="font-size:19px">Automatisch auslesen</h3>
   <p class="hint" id="kiS"></p><button type="button" data-a="ki" id="kiB" style="justify-self:start">Mit OpenRouter verbinden</button>
   <p class="hint">Eine Anmeldung reicht für euch beide: Der Schlüssel liegt in eurem privaten Repository, das andere Gerät bekommt ihn von selbst. Anbieter kostenloser Modelle können eure Bilder zum Training nutzen. Teile also keine privaten Fotos.</p>
   <details><summary>Eigenen Schlüssel eintragen</summary><label style="margin-top:10px">KI-Schlüssel<input id="sK" type="password" autocomplete="off" placeholder="sk-or-…, sk-ant-… oder Mistral"></label><p class="hint">Claude und Mistral rechnen nach Verbrauch ab. Ein Claude-Schlüssel bleibt nur auf diesem Gerät. Feld leeren schaltet das automatische Auslesen aus.</p></details></div>
@@ -215,7 +216,7 @@ let db,assets,sample,lim,downs,R=new Map(),loaded=false,tab='Alle',scrollBack=0,
 const ticks={},por={},kat=r=>KAT[r.kategorie]?r.kategorie:'Sonstiges';
 const later=ms=>new Promise(r=>setTimeout(r,ms));
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
-const pic=r=>`<div class="pic" style="--c:${KAT[kat(r)][0]}">${r.cover?`<img data-b="${esc(r.cover)}" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true">${KAT[kat(r)][1]}</svg>`}</div>`;
+const pic=r=>`<div class="pic" style="--c:${KAT[kat(r)][0]}">${r.cover||r.offen&&r.bilder?.[0]?`<img data-b="${esc(r.cover||r.bilder[0])}" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true">${KAT[kat(r)][1]}</svg>`}</div>`;
 
 // Liste
 function hits(){
@@ -233,7 +234,7 @@ function drawList(){
   $('tabs').innerHTML=Object.keys(n).filter(k=>k==='Alle'||n[k]).map(k=>`<button data-a="tab" data-k="${k}" aria-pressed="${k===tab}">${k} <small>${n[k]}</small></button>`).join('');
   const a=hits();$('empty').hidden=!!all.length;$('foot').hidden=false;
   $('msg').hidden=!all.length||!!a.length;if(all.length&&!a.length)$('msg').textContent='Nichts gefunden. Versuch es mit einem anderen Wort oder einer anderen Kategorie.';
-  $('grid').innerHTML=a.map(r=>`<a class="card" href="#rezept-${esc(r.id)}">${pic(r)}${r.pruefen?'<span class="badge">Bitte prüfen</span>':''}${r.fav?`<span class="heart" title="Favorit">${HEART}</span>`:''}<h3>${esc(r.titel)}</h3><p class="hint">${esc([dur(r.zeit),kat(r)].filter(Boolean).join(', '))}</p></a>`).join('');
+  $('grid').innerHTML=a.map(r=>`<a class="card" href="#rezept-${esc(r.id)}">${pic(r)}${r.offen?'<span class="badge">Wartet auf Claude</span>':r.pruefen?'<span class="badge">Bitte prüfen</span>':''}${r.fav?`<span class="heart" title="Favorit">${HEART}</span>`:''}<h3>${esc(r.titel)}</h3><p class="hint">${esc([dur(r.zeit),kat(r)].filter(Boolean).join(', '))}</p></a>`).join('');
   $('count').textContent=all.length===1?'1 Rezept im Kasten':all.length+' Rezepte im Kasten';
 }
 
@@ -245,6 +246,9 @@ function drawDet(){
   const li=(r.zutaten||[]).map((z,i)=>{if(/:$/.test(z))return`<li class="g">${esc(z.slice(0,-1))}</li>`;const[m,x]=split(z,f);return`<li><button class="tick" data-a="tick" data-k="z${i}" aria-pressed="${t.has('z'+i)}"><span><b>${esc(m)}</b>${esc(x)}</span></button></li>`}).join('');
   const st=(r.schritte||[]).map((s,i)=>`<li><button class="tick" data-a="tick" data-k="s${i}" aria-pressed="${t.has('s'+i)}"><span>${esc(s)}</span></button></li>`).join('');
   const q=String(r.quelle||''),link=/^https?:\/\/\S+$/i.test(q);
+  if(r.offen){$('det').innerHTML=`<div class="bar"><a class="btn" style="border-color:transparent" href="#alle">← Alle Rezepte</a><button data-a="edit">Selbst eintippen</button><button data-a="del">Löschen</button></div>
+  <div class="check"><p><b>Wartet auf Claude.</b> Zutaten und Schritte werden nachgetragen, meist innerhalb einer Stunde. ${r.bilder?.length?'Die Bilder kannst du schon ansehen.':''}</p></div>
+  <div class="more" style="margin-top:0">${r.bilder?.length?`<div class="shots big">${r.bilder.map((b,i)=>`<button data-a="zoom" data-k="${esc(b)}" aria-label="Bild ${i+1} vergrößern"><img data-b="${esc(b)}" alt=""></button>`).join('')}</div>`:''}${r.vorlage?`<div><h3>Text dazu</h3><p>${esc(r.vorlage)}</p></div>`:''}${q?`<div><h3>Quelle</h3><p>${link?`<a href="${esc(q)}" target="_blank" rel="noopener">${esc(q)}</a>`:esc(q)}</p></div>`:''}</div>`;return}
   $('det').innerHTML=`<div class="bar"><a class="btn" style="border-color:transparent" href="#alle">← Alle Rezepte</a><button data-a="fav" aria-pressed="${!!r.fav}">Favorit</button><button data-a="edit">Bearbeiten</button><button data-a="del">Löschen</button></div>
   ${r.pruefen?'<div class="check"><p><b>Automatisch ausgelesen.</b> Vergleiche kurz Mengen und Zeiten mit dem Original.</p><button data-a="ok">Passt so</button></div>':''}
   <div class="hero"><div><h2>${esc(r.titel)}</h2><p class="facts">${esc([kat(r),dur(r.zeit)].filter(Boolean).join(', '))}</p>${r.tags?.length?`<p class="hint tags">${esc(r.tags.join(', '))}</p>`:''}</div>${pic(r)}</div>
@@ -287,6 +291,7 @@ function thumbs(el,list,a){el.innerHTML='';list.forEach((x,i)=>{const d=document
 const handy=()=>matchMedia('(pointer:coarse)').matches&&!!navigator.share;
 let prep=null;
 function prepare(){
+  if(App.korb()){prep=null;return}
   const my=prep={src:[...files],orig:{},parts:[]},b=$('bCl');if(!my.src.length){b.disabled=false;b.textContent='An Claude schicken';return}
   b.disabled=true;b.textContent='Bilder werden vorbereitet …';
   pieces(my.orig,my.src,4,!handy()).then(p=>{my.parts=p;my.ok=true},e=>{my.err=e}).then(()=>{if(prep===my){b.disabled=false;b.textContent='An Claude schicken'}});
@@ -403,6 +408,23 @@ async function toClaude(){
   else{window.open('https://claude.ai/new?q='+encodeURIComponent(auftrag),'_blank','noopener');copy();toast(files.length?'Claude öffnet sich. Zieh dieselben Bilder dort hinein und schick den Auftrag ab. Er ist auch kopiert.':'Claude öffnet sich. Schick den Auftrag dort ab.')}
   await saved;files=[];$('addX').value='';$('add').close();showWait();
 }
+async function park(){
+  const text=$('addX').value.trim(),err=t=>$('addE').textContent=t,link=text.match(LINK)?.[0]||'';err('');
+  if(!files.length&&!text)return err('Wähle zuerst ein Bild oder Video oder füge Text ein.');
+  if(!files.length&&/^https?:\/\/\S+$/.test(text))return err(/tiktok\.com/.test(text)?'TikTok gibt zu einem Link keinen Rezepttext heraus. Mach einen Screenshot der aufgeklappten Beschreibung und teile ihn auch mit dieser App. Der Link bleibt als Quelle stehen.':'Aus einem Link allein lässt sich nichts lesen. Kopiere den Text dazu oder mach einen Screenshot. Der Link bleibt als Quelle stehen.');
+  if(!db)return err('Die Rezepte sind noch nicht geladen. Warte einen Moment.');
+  if(files.reduce((s,f)=>s+(isVid(f)?5:1),0)>20)return err('Das ist zu viel auf einmal. Nimm höchstens 20 Bilder oder 4 Videos und speichere den Rest danach.');
+  const src=[...files],bilder=[];ctl=new AbortController;
+  $('addIn').hidden=true;$('busy').hidden=false;$('bStop').hidden=true;$('busyH').textContent=src.some(isVid)?'Video wird vorbereitet':'Wird gespeichert';$('busyP').textContent='Einen Moment.';
+  try{
+    for(const f of src)for(const x of isVid(f)?await stills(f):[f]){const b=await store(x,isVid(f)?1940:1400);if(b)bilder.push(b)}
+    const id=newId();
+    await db.doc('rezepte/'+id).set({titel:'Neues Rezept',kategorie:'Sonstiges',portionen:null,einheit:'',zeit:null,zutaten:[],schritte:[],tags:[],notiz:'',quelle:link,bilder,cover:null,fav:false,pruefen:true,offen:true,vorlage:text===link?'':text.slice(0,20000),video:src.some(isVid),erstellt:Date.now(),geaendert:Date.now()});
+    files=[];$('addX').value='';$('add').close();toast('Gespeichert. Claude liest das Rezept aus und trägt es nach.');
+    tab='Alle';$('q').value='';await seen(id);if(location.hash==='#alle')route();else location.hash='alle';
+  }catch(e){drop(bilder);err('Nicht gespeichert. '+why(e))}
+  finally{ctl=null;$('addIn').hidden=false;$('busy').hidden=true}
+}
 async function showWait(){$('wait').hidden=!await App.pend.last()}
 async function fromClaude(t){
   const fail=m=>{if($('add').open)$('addE').textContent=m;else toast(m)};
@@ -474,7 +496,7 @@ async function save(){
   try{
     if(E.cover instanceof Blob)E.cover=await store(E.cover,1000);
     for(let i=0;i<E.bilder.length;i++)if(E.bilder[i]instanceof Blob)E.bilder[i]=await store(E.bilder[i]);
-    const d={titel:$('fT').value.trim(),kategorie:$('fK').value,zeit:pos($('fZ').value),portionen:pos($('fP').value),einheit:$('fU').value.trim(),zutaten:lines($('fI').value),schritte:lines($('fS').value).map(unnum),notiz:$('fN').value.trim(),tags:$('fG').value.split(',').map(x=>x.trim()).filter(Boolean),quelle:$('fQ').value.trim(),cover:E.cover,bilder:E.bilder,pruefen:false,geaendert:Date.now()};
+    const d={titel:$('fT').value.trim(),kategorie:$('fK').value,zeit:pos($('fZ').value),portionen:pos($('fP').value),einheit:$('fU').value.trim(),zutaten:lines($('fI').value),schritte:lines($('fS').value).map(unnum),notiz:$('fN').value.trim(),tags:$('fG').value.split(',').map(x=>x.trim()).filter(Boolean),quelle:$('fQ').value.trim(),cover:E.cover,bilder:E.bilder,pruefen:false,...(E.id&&R.get(E.id)?.offen?{offen:false}:{}),geaendert:Date.now()};
     const id=E.id||newId(),ref=db.doc('rezepte/'+id);
     if(E.id)await ref.update(d);else await ref.set({...d,fav:false,erstellt:Date.now()});
     const keep=[d.cover,...d.bilder],gone=E.was.filter(x=>!keep.includes(x)),neu=!E.id;
@@ -506,7 +528,7 @@ async function clip(all){
   try{await navigator.clipboard.writeText(t);toast(all?'Rezept kopiert. Du kannst es jetzt in WhatsApp oder eine Mail einfügen.':'Zutaten kopiert.')}catch{toast('Kopieren ist hier nicht erlaubt.')}
 }
 const ACT={
-  add:openAdd,pick:()=>$('addF').click(),pickC:()=>$('edCF').click(),pickB:()=>$('edBF').click(),import:()=>$('impF').click(),export:backup,read:()=>read(),toClaude,fromClaude:()=>fromClaude(),dropWait:async()=>{await App.pend.drop();showWait()},
+  add:openAdd,pick:()=>$('addF').click(),pickC:()=>$('edCF').click(),pickB:()=>$('edBF').click(),import:()=>$('impF').click(),export:backup,read:()=>read(),park,toClaude,fromClaude:()=>fromClaude(),dropWait:async()=>{await App.pend.drop();showWait()},
   stop:()=>ctl?.abort(),close:b=>b.closest('dialog').close(),
   manual(){const t=$('addX').value.trim(),u=/^https?:\/\/\S+$/.test(t);$('add').close();if(files.some(isVid))toast('Das Video wird nicht mitgespeichert, nur Bilder.');openEdit(null,{bilder:files.filter(isImg),einheit:'Portionen',quelle:u?t:'',notiz:u?'':t})},
   rmF:b=>{files.splice(b.dataset.k,1);thumbs($('addT'),files,'rmF');prepare()},rmC:()=>{E.cover=null;drawEd()},rmB:b=>{E.bilder.splice(b.dataset.k,1);drawEd()},
@@ -558,7 +580,7 @@ App.toast=toast;App.entwurf=()=>$('add').open?{text:$('addX').value.trim(),files
 // Meldungen stehen unter den Vorschaubildern: sichtbar machen
 new MutationObserver(()=>{if($('addE').textContent)setTimeout(()=>$('addE').scrollIntoView({block:'center'}),30)}).observe($('addE'),{childList:true});
 showWait();
-App.shared().then(async p=>{if(!p)return;if(App.answer(p.text)){App.draftDone();while(!db)await later(50);return fromClaude(p.text)}if(p.text)$('addX').value=p.text;if(!p.files?.length||!take(p.files))openAdd();const link=/^\s*https?:\/\/\S+\s*$/.test(p.text||'')||(p.text||'').length<200&&LINK.test(p.text||'');if(App.hasKey()&&(files.length||p.text&&!link)){while(!db)await later(50);read()}else if(App.hasKey()&&link)$('addE').textContent='Der Link ist gemerkt. Teile jetzt noch die Screenshots mit „Rezepte“, dann liest die App alles zusammen aus.'}).catch(()=>{});
+App.shared().then(async p=>{if(!p)return;if(App.answer(p.text)){App.draftDone();while(!db)await later(50);return fromClaude(p.text)}if(p.text)$('addX').value=p.text;if(!p.files?.length||!take(p.files))openAdd();const link=/^\s*https?:\/\/\S+\s*$/.test(p.text||'')||(p.text||'').length<200&&LINK.test(p.text||'');const k=App.korb();if((k||App.hasKey())&&(files.length||p.text&&!link)){while(!db)await later(50);k?park():read()}else if((k||App.hasKey())&&link)$('addE').textContent=k?'Der Link ist gemerkt. Teile jetzt noch die Screenshots mit „Rezepte“, dann wird beides zusammen gespeichert.':'Der Link ist gemerkt. Teile jetzt noch die Screenshots mit „Rezepte“, dann liest die App alles zusammen aus.'}).catch(()=>{});
 start({});
 }
 </script>

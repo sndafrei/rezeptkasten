@@ -35,19 +35,28 @@ TikTok: Ein Link allein reicht nicht, denn TikTok gibt den Rezepttext dazu nicht
 
 Unter Windows: In Edge oder Chrome auf das Installieren-Symbol in der Adressleiste klicken.
 
-## 5. Automatisch auslesen
+## 5. Auslesen
 
-1. In der App „Einstellungen“ öffnen und „Mit OpenRouter verbinden“ antippen.
-2. Bei OpenRouter ein kostenloses Konto anlegen oder anmelden und die Freigabe bestätigen. Eine Kreditkarte ist nicht nötig.
+Die App sammelt nur. Gelesen wird von Claude:
 
-Verbundene Geräte bekommen den Zugang beim nächsten Abgleich von selbst. Danach: Screenshots teilen, „Rezepte“ antippen, fertig. Mengen kurz prüfen, KI macht Fehler.
+1. Screenshots mit „Rezepte“ teilen oder in der App hinzufügen und auf „Speichern“ tippen. Das Rezept erscheint sofort als „Wartet auf Claude“, die Bilder sind auf allen Geräten zu sehen.
+2. Die geplante Aufgabe „Rezeptkasten Eingang“ im Claude-Konto liest wartende Rezepte aus und trägt Zutaten und Schritte nach. Sie läuft stündlich von 6 bis 23 Uhr und ist unter https://claude.ai/scheduled-task zu finden.
+3. Die App zeigt das fertige Rezept beim nächsten Abgleich. Es steht auf „Bitte prüfen“, bis jemand „Passt so“ antippt.
+
+Soll es schneller gehen: in Claude „Rezepte einlesen“ schreiben. Wer ein wartendes Rezept selbst eintippt, nimmt es aus dem Eingang.
+
+Im Speicher erkennt man wartende Rezepte an `"offen": true` in `rezepte/<id>.json`.
+
+### Sofort auslesen (freiwillig)
+
+In den Einstellungen „Mit OpenRouter verbinden“ antippen, ein kostenloses Konto anlegen und bestätigen. Beim Hinzufügen gibt es dann zusätzlich „Sofort auslesen“. Verbundene Geräte bekommen den Zugang beim nächsten Abgleich von selbst.
 
 - Die App nutzt nur Modelle mit der Endung `:free`. Fällt eines aus, springt das nächste ein.
-- OpenRouter erlaubt ohne Guthaben etwa 50 Anfragen am Tag. Ein Rezept braucht meist eine bis drei.
+- OpenRouter erlaubt ohne Guthaben etwa 50 Anfragen am Tag.
 - Meldet die App, dass eine Freigabe fehlt: auf https://openrouter.ai/settings/privacy die kostenlosen Modelle erlauben, die Eingaben zum Training nutzen können. Also keine privaten Fotos hineingeben.
 - Der Schlüssel steht in `einstellungen.json` im privaten Repository. Widerrufen lässt er sich auf https://openrouter.ai/settings/keys.
 
-Ohne OpenRouter geht es über die Claude-App: „An Claude schicken“, dort den Block kopieren, zurück und „Antwort einfügen“. Eigene Schlüssel von Claude (sk-ant-…) oder Mistral funktionieren ebenfalls und werden nach Verbrauch abgerechnet.
+Ohne gemeinsamen Speicher geht es über die Claude-App: „An Claude schicken“, dort den Block kopieren, zurück und „Antwort einfügen“.
 
 ## Alternative: OneDrive statt GitHub
 

@@ -18,6 +18,8 @@ const ls = {
 };
 let cfg = { art: 'github', gh: '', repo: REPO, client: '', link: '', key: '', modell: '', ...ls.get('cfg') };
 const linked = () => cfg.art === 'github' ? !!(cfg.gh && cfg.repo) : !!(cfg.client && (tok || returning));
+// Eingang: Liegt alles im gemeinsamen GitHub-Speicher, liest Claude neue Bilder dort aus
+const korb = () => cfg.art === 'github' && !!(cfg.gh && cfg.repo);
 const ORT = () => cfg.art === 'github' ? 'GitHub' : 'OneDrive';
 const saveCfg = c => { cfg = { ...cfg, ...c }; ls.set('cfg', cfg); };
 
@@ -399,7 +401,7 @@ async function zurueck() {
     const { key } = await frage(ROUTER + 'auth/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, code_verifier: w.verifier, code_challenge_method: 'S256' }) }, 'OpenRouter');
     if (!istOR(key || '')) throw 0;
     saveCfg({ key, modell: '' }); ls.set('einstNeu', true); hints(); soon(50);
-    App.toast('Verbunden. Bilder werden ab jetzt automatisch gelesen.');
+    App.toast(korb() ? 'Verbunden. Beim Hinzufügen gibt es jetzt „Sofort auslesen“.' : 'Verbunden. Bilder werden ab jetzt automatisch gelesen.');
     if (w.weiter) history.replaceState(null, '', home + '#geteilt');
   } catch { App.toast('OpenRouter hat die Anmeldung nicht angenommen. Versuch es in den Einstellungen noch einmal.'); }
 }
@@ -454,11 +456,14 @@ function state(s, t = '') {
   $('setS').textContent = line + (t ? '. ' + t : '');
 }
 function hints() {
-  const auto = istOR(cfg.key) || istClaude(cfg.key), n = istOR(cfg.key) ? 'OpenRouter' : istClaude(cfg.key) ? 'Claude' : 'Mistral';
-  $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal, auch von mehreren Rezepten.' : 'Bis zu 10 Bilder auf einmal.');
-  $('kiAn').hidden = auto; $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
-  $('kiS').textContent = !cfg.key ? 'Noch nicht eingerichtet. Mit einem kostenlosen Konto bei OpenRouter liest die App Bilder und Videos von selbst.' : auto ? `Eingerichtet, gelesen wird mit ${n}.` : 'Eingerichtet mit Mistral. Dort ist inzwischen ein Guthaben nötig, OpenRouter ist kostenlos.';
-  $('kiB').textContent = istOR(cfg.key) ? 'Neu verbinden' : 'Mit OpenRouter verbinden'; $('kiB').classList.toggle('main', !auto);
+  const auto = istOR(cfg.key) || istClaude(cfg.key), k = korb(), n = istOR(cfg.key) ? 'OpenRouter' : 'Claude';
+  $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (k || cfg.key ? 'Bis zu 20 Bilder auf einmal, auch von mehreren Rezepten.' : 'Bis zu 10 Bilder auf einmal.');
+  $('bPark').hidden = $('korbH').hidden = !k; $('bCl').hidden = $('bAnt').hidden = k; $('bCl').classList.toggle('main', !cfg.key);
+  $('bRead').hidden = !(k ? auto : cfg.key); $('bRead').textContent = k ? 'Sofort auslesen' : 'Auslesen und speichern'; $('bRead').classList.toggle('main', !k);
+  $('kiAn').hidden = k || auto; $('clH').hidden = k || !!cfg.key;
+  $('korbS').hidden = !k; $('kiH').textContent = k ? 'Sofort auslesen (freiwillig)' : 'Automatisch auslesen';
+  $('kiS').textContent = auto ? `Eingerichtet, gelesen wird mit ${n}.` : cfg.key ? 'Der gespeicherte Mistral-Schlüssel verlangt ein Guthaben. OpenRouter ist kostenlos.' : k ? 'Mit einem kostenlosen Konto bei OpenRouter kann die App ein Rezept auch sofort selbst auslesen.' : 'Noch nicht eingerichtet. Mit einem kostenlosen Konto bei OpenRouter liest die App Bilder und Videos von selbst.';
+  $('kiB').textContent = istOR(cfg.key) ? 'Neu verbinden' : 'Mit OpenRouter verbinden'; $('kiB').classList.toggle('main', !auto && !k);
 }
 const show = () => { const g = $('sA').value === 'github'; $('gGH').hidden = !g; $('gOD').hidden = g; };
 const act = {
@@ -500,7 +505,7 @@ const act = {
     }
     hints(); $('set').close(); App.toast('Einstellungen gespeichert.'); soon(50);
   },
-  setOut() { tok = null; ls.set('tok', null); ls.set('ordner', null); saveCfg({ gh: '' }); branch = ''; seen = null; $('set').close(); state('aus'); App.toast('Getrennt. Die Rezepte auf diesem Gerät bleiben erhalten.'); },
+  setOut() { tok = null; ls.set('tok', null); ls.set('ordner', null); saveCfg({ gh: '' }); branch = ''; seen = null; hints(); $('set').close(); state('aus'); App.toast('Getrennt. Die Rezepte auf diesem Gerät bleiben erhalten.'); },
   async setInv() {
     const l = home + '#einrichten-' + enc(JSON.stringify(cfg.art === 'github' ? { g: cfg.gh, r: cfg.repo } : { c: cfg.client, o: cfg.link }));
     try { await navigator.clipboard.writeText(l); $('setE').textContent = cfg.art === 'github' ? 'Einladungslink kopiert. Er enthält den Zugangsschlüssel, schick ihn nur an die zweite Person.' : cfg.link ? 'Einladungslink kopiert.' : 'Einladungslink kopiert. Ohne Ordnerlink passt er nur, wenn ihr dasselbe Microsoft-Konto benutzt.'; } catch { $('setE').textContent = l; }
@@ -536,7 +541,7 @@ function boot() {
   sync();
 }
 
-self.App = { act, boot, shared, draftDone, pend, answer, picture, hasKey: () => !!cfg.key, womit: () => gelesen, FREI, toast() {} };
+self.App = { act, boot, shared, draftDone, pend, answer, picture, hasKey: () => !!cfg.key, korb, womit: () => gelesen, FREI, toast() {} };
 self.claude = {
   use: async n => ({ db, assets, sample, downloads: { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } } })[n] ?? null,
 };
