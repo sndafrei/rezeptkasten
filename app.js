@@ -183,10 +183,10 @@ const github = {
     for (const i of t.tree) { const n = i.type === 'blob' && i.path.match(/^rezepte\/([\w-]{3,60})\.json$/); if (n) map.set(n[1], { tag: i.sha, load: async () => check(await (await hub('/git/blobs/' + i.sha, null, 'GET', true)).json(), i.path) }); }
     seen = { sha, tree, map };
     const e = t.tree.find(i => i.path === 'einstellungen.json');
-    if (e && e.sha !== ls.get('einst') && !ls.get('einstNeu')) try {
-      const k = String((await (await hub('/git/blobs/' + e.sha, null, 'GET', true)).json()).mistral || '');
+    if (e && e.sha !== ls.get('einst2') && !ls.get('einstNeu')) try {
+      const j = await (await hub('/git/blobs/' + e.sha, null, 'GET', true)).json(), k = String(j.ki ?? j.mistral ?? '');
       if (!istClaude(cfg.key) && k !== cfg.key && /^[\w-]{0,200}$/.test(k)) { saveCfg({ key: k, modell: '' }); hints(); }
-      ls.set('einst', e.sha);
+      ls.set('einst2', e.sha);
     } catch {}
     return map;
   },
@@ -283,8 +283,8 @@ async function sync() {
       after.push(() => { const q = ls.get('bilder') || {}; if (q[id] === was) { delete q[id]; ls.set('bilder', q); } });
     }
     if (cfg.art === 'github' && ls.get('einstNeu')) {
-      ops.push({ dir: '', name: 'einstellungen.json', body: JSON.stringify({ mistral: istClaude(cfg.key) ? '' : cfg.key }, null, 1) });
-      after.push(tags => { ls.set('einst', tags.get('einstellungen.json')); ls.set('einstNeu', null); });
+      ops.push({ dir: '', name: 'einstellungen.json', body: JSON.stringify({ ki: istClaude(cfg.key) ? '' : cfg.key }, null, 1) });
+      after.push(tags => { ls.set('einst2', tags.get('einstellungen.json')); ls.set('einstNeu', null); });
     }
     // Schutz: Fehlt im Speicher plötzlich sehr viel, wird hier nichts gelöscht
     const known = [...recs.values()].filter(x => x.tag && !x.dirty && !x.del), gone = known.filter(x => !rem.has(x.id));
@@ -315,55 +315,102 @@ async function sync() {
 addEventListener('online', () => soon());
 addEventListener('offline', () => state('offline'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(50); });
+// Angemeldet wird manchmal in einem anderen Fenster: Einstellungen von dort übernehmen
+addEventListener('storage', e => { if (e.key === 'rk.cfg') { cfg = { ...cfg, ...ls.get('cfg') }; hints(); soon(50); } });
 setInterval(() => { if (!document.hidden && linked()) sync(); }, 45000);
 
 // ---------- Auslesen ----------
-// Automatisch mit KI-Schlüssel: Mistral (kostenloser Modus) oder Claude (nach Verbrauch), erkannt am Schlüssel.
+// Der Anbieter wird am Schlüssel erkannt: OpenRouter (kostenlose Modelle), Claude oder Mistral (beide nach Verbrauch).
 // Ohne Schlüssel läuft es über die Claude-App, siehe toClaude() in index.html.
-const istClaude = k => /^sk-ant-/.test(k);
+const istClaude = k => /^sk-ant-/.test(k), istOR = k => /^sk-or-/.test(k);
 const toB64 = blob => new Promise((ok, no) => { const r = new FileReader; r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+const FREI = 'openrouter.ai/settings/privacy';
 async function frage(url, init, name, tries = 0) {
   let r;
   try { r = await fetch(url, init); }
   catch { throw init.signal?.aborted ? { code: 'cancelled' } : { text: `Keine Verbindung zu ${name}. Prüfe das Internet und versuch es noch einmal.` }; }
-  // Im kostenlosen Modus sind nur wenige Anfragen je Sekunde erlaubt: kurz warten, höchstens dreimal
-  if ((r.status === 429 || r.status >= 500) && tries < 3) { await later(2500 * 2 ** tries); if (init.signal?.aborted) throw { code: 'cancelled' }; return frage(url, init, name, tries + 1); }
-  const j = await r.json().catch(() => ({}));
-  if (r.ok) return j;
-  const t = j.error?.message || j.message || j.detail || r.status;
-  throw { status: r.status, text: r.status === 401 ? `Der Schlüssel für ${name} stimmt nicht. Prüfe ihn in den Einstellungen.` : r.status === 429 || r.status >= 500 ? `${name} ist gerade ausgelastet oder das kostenlose Kontingent ist verbraucht. Versuch es später noch einmal.` : `${name} meldet: ` + (typeof t === 'string' ? t : JSON.stringify(t)).slice(0, 300) };
+  const j = await r.json().catch(() => ({})); if (init.signal?.aborted) throw { code: 'cancelled' };
+  // OpenRouter meldet Fehler eines Modells teils mit Status 200
+  const f = j.error || j.choices?.[0]?.error, s = r.ok ? f ? +f.code || 502 : 200 : r.status;
+  if (s === 200) return j;
+  const t = f?.message || j.message || j.detail || s, m = (typeof t === 'string' ? t : JSON.stringify(t)).slice(0, 300), tag = /per-day|daily/i.test(m);
+  // Kurz überlastet: warten, höchstens dreimal
+  if ((s === 429 && !tag || s >= 500) && tries < 3) { await later(2500 * 2 ** tries); if (init.signal?.aborted) throw { code: 'cancelled' }; return frage(url, init, name, tries + 1); }
+  throw { status: s, text: s === 401 ? `Der Schlüssel für ${name} stimmt nicht mehr. Richte das Auslesen in den Einstellungen neu ein.`
+    : s === 402 ? `${name} verlangt ein Guthaben.` + (name === 'OpenRouter' ? '' : ' Kostenlos geht es mit OpenRouter: Einstellungen, „Mit OpenRouter verbinden“.')
+    : s === 429 && tag ? 'Das kostenlose Kontingent für heute ist verbraucht. Morgen früh geht es weiter, oder du schickst die Bilder an Claude.'
+    : s === 404 && /data policy|privacy|guardrail/i.test(m) ? `OpenRouter braucht noch deine Freigabe für kostenlose Modelle. Öffne ${FREI}, schalte „Enable free endpoints that may ${/publi/i.test(m) ? 'publish prompts' : 'train on inputs'}“ ein und versuch es noch einmal.`
+    : s === 429 || s >= 500 ? `Die KI ist gerade überlastet. Versuch es in ein paar Minuten noch einmal.` : `${name} meldet: ${m}` };
 }
 const MISTRAL = 'https://api.mistral.ai/v1/', WAHL = ['mistral-medium-latest', 'mistral-large-latest', 'mistral-small-latest'];
-// Prüft den Schlüssel und sucht das beste Modell aus, das Bilder lesen kann
+const ROUTER = 'https://openrouter.ai/api/v1/', REIHE = [/nemotron-[\d.]+-super-vl/, /gemma-\d+-31b/, /nemotron.*omni/, /gemma/, /particle/];
+// Prüft den Schlüssel und sucht die besten Modelle aus, die Bilder lesen können
 async function modell(key) {
-  const l = (await frage(MISTRAL + 'models', { headers: { Authorization: 'Bearer ' + key } }, 'Mistral')).data || [];
+  const auth = { headers: { Authorization: 'Bearer ' + key } };
+  if (istOR(key)) {
+    await frage(ROUTER + 'key', auth, 'OpenRouter');
+    const rang = m => { const i = REIHE.findIndex(x => x.test(m.id)); return i < 0 ? REIHE.length : i; };
+    const l = ((await frage(ROUTER + 'models', {}, 'OpenRouter')).data || []).filter(m => /:free$/.test(m.id) && m.architecture?.input_modalities?.includes('image') && m.architecture.output_modalities?.includes('text') !== false).sort((a, b) => rang(a) - rang(b) || b.created - a.created).map(m => m.id);
+    // Fällt eins aus, nimmt OpenRouter von selbst das nächste
+    ls.set('modellZeit', Date.now()); return [...l, 'openrouter/free'].slice(0, 3);
+  }
+  const l = (await frage(MISTRAL + 'models', auth, 'Mistral')).data || [];
   const kann = l.filter(m => m.capabilities?.vision && m.capabilities?.completion_chat !== false), namen = new Set(kann.flatMap(m => [m.id, ...(m.aliases || [])]));
   const m = WAHL.find(x => namen.has(x)) || kann.map(x => x.id).find(x => /medium|large|small/.test(x)) || kann[0]?.id;
   if (!m) throw { text: 'Mit diesem Mistral-Schlüssel ist kein Modell verfügbar, das Bilder lesen kann.' };
   return m;
 }
+let gelesen = '';
 async function ask(prompt, o) {
   const bilder = await Promise.all((o.images || []).map(toB64)); let t, voll;
   if (istClaude(cfg.key)) {
     const content = [...bilder.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: prompt }];
     const j = await frage('https://api.anthropic.com/v1/messages', { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: MODEL, max_tokens: 16000, messages: [{ role: 'user', content }] }) }, 'Claude');
-    t = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''); voll = j.stop_reason === 'max_tokens';
+    t = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''); voll = j.stop_reason === 'max_tokens'; gelesen = MODEL;
   } else {
-    if (!cfg.modell) saveCfg({ modell: await modell(cfg.key) });
-    const content = [{ type: 'text', text: prompt }, ...bilder.map(b => ({ type: 'image_url', image_url: 'data:image/jpeg;base64,' + b }))];
-    const j = await frage(MISTRAL + 'chat/completions', { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify({ model: cfg.modell, temperature: 0, max_tokens: 16000, messages: [{ role: 'user', content }] }) }, 'Mistral').catch(e => { if (e.status === 400 || e.status === 404) saveCfg({ modell: '' }); throw e; });
+    const or = istOR(cfg.key), name = or ? 'OpenRouter' : 'Mistral';
+    if (!cfg.modell || or && !(Date.now() - ls.get('modellZeit') < 864e5)) try { saveCfg({ modell: await modell(cfg.key) }); } catch (e) { if (!cfg.modell || e.status === 401) throw e; }
+    const content = [{ type: 'text', text: prompt }, ...bilder.map(b => ({ type: 'image_url', image_url: or ? { url: 'data:image/jpeg;base64,' + b } : 'data:image/jpeg;base64,' + b }))];
+    const body = { ...(or ? { models: cfg.modell, reasoning: { effort: 'low', exclude: true } } : { model: cfg.modell }), temperature: 0, max_tokens: 16000, messages: [{ role: 'user', content }] };
+    const j = await frage((or ? ROUTER : MISTRAL) + 'chat/completions', { method: 'POST', signal: o.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify(body) }, name).catch(e => { if (e.status === 400 || e.status === 404) saveCfg({ modell: '' }); throw e; });
     const c = j.choices?.[0], m = c?.message?.content;
-    t = Array.isArray(m) ? m.filter(x => x.type === 'text').map(x => x.text).join('') : String(m || ''); voll = c?.finish_reason === 'length';
+    t = Array.isArray(m) ? m.filter(x => x.type === 'text').map(x => x.text).join('') : String(m || ''); voll = c?.finish_reason === 'length'; gelesen = String(j.model || cfg.modell);
   }
+  // Manche Modelle schreiben ihre Überlegungen vor die Antwort
+  t = t.replace(/^[\s\S]*<\/think>/, '');
   const a = t.search(/\[\s*(?:\{|\])|\{\s*"/), z = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
   try { if (voll || a < 0) throw 0; return JSON.parse(t.slice(a, z + 1)); } catch { throw { code: 'invalid_json' }; }
 }
+// Anmeldung bei OpenRouter: ein Knopf, kein Schlüssel zum Kopieren
+async function verbinden() {
+  const verifier = rnd(48), state = rnd(16), e = App.entwurf?.();
+  if (e && (e.text || e.files.length)) { await del('post', 'entwurf'); await put('post', { id: 'neu', text: e.text, files: e.files }); }
+  ls.set('or', { verifier, state, zeit: Date.now(), weiter: !!(e && (e.text || e.files.length)) });
+  const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  location.assign('https://openrouter.ai/auth?' + new URLSearchParams({ callback_url: home, code_challenge: challenge, code_challenge_method: 'S256', key_label: 'Rezeptkasten', state }));
+}
+async function zurueck() {
+  const w = ls.get('or'), q = new URLSearchParams(location.search), code = q.get('code');
+  if (!w || Date.now() - w.zeit > 36e5) { if (w) ls.set('or', null); return; }
+  if (!code && !q.get('error')) return;
+  ls.set('or', null); history.replaceState(null, '', home + (location.hash || '#alle'));
+  if (!code || q.get('state') && q.get('state') !== w.state) return App.toast('OpenRouter wurde nicht verbunden. Versuch es in den Einstellungen noch einmal.');
+  try {
+    const { key } = await frage(ROUTER + 'auth/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, code_verifier: w.verifier, code_challenge_method: 'S256' }) }, 'OpenRouter');
+    if (!istOR(key || '')) throw 0;
+    saveCfg({ key, modell: '' }); ls.set('einstNeu', true); hints(); soon(50);
+    App.toast('Verbunden. Bilder werden ab jetzt automatisch gelesen.');
+    if (w.weiter) history.replaceState(null, '', home + '#geteilt');
+  } catch { App.toast('OpenRouter hat die Anmeldung nicht angenommen. Versuch es in den Einstellungen noch einmal.'); }
+}
+let orBack = null;
 const sample = async () => ({ text: '' });
 sample.limits = async () => ({ images: { maxCount: istClaude(cfg.key) ? 10 : 8 } });
 sample.json = (prompt, o) => ask(prompt, o);
 
 // ---------- Vom Android-Menü „Teilen“ ----------
 async function shared() {
+  await orBack;
   if (!location.hash.startsWith('#geteilt')) return null;
   history.replaceState(null, '', home + '#alle');
   // Kurz nacheinander Geteiltes gehört zusammen, zum Beispiel erst der Link, dann der Screenshot
@@ -407,13 +454,17 @@ function state(s, t = '') {
   $('setS').textContent = line + (t ? '. ' + t : '');
 }
 function hints() {
+  const auto = istOR(cfg.key) || istClaude(cfg.key), n = istOR(cfg.key) ? 'OpenRouter' : istClaude(cfg.key) ? 'Claude' : 'Mistral';
   $('addHint').textContent = 'Am PC auch hineinziehen oder mit Strg + V einfügen. ' + (cfg.key ? 'Bis zu 20 Bilder auf einmal, auch von mehreren Rezepten.' : 'Bis zu 10 Bilder auf einmal.');
-  $('kiAn').hidden = !!cfg.key; $('bCl').hidden = !!cfg.key; $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
+  $('kiAn').hidden = auto; $('bCl').hidden = !!cfg.key; $('bRead').hidden = !cfg.key; $('clH').hidden = !!cfg.key; $('bCl').classList.toggle('main', !cfg.key);
+  $('kiS').textContent = !cfg.key ? 'Noch nicht eingerichtet. Mit einem kostenlosen Konto bei OpenRouter liest die App Bilder und Videos von selbst.' : auto ? `Eingerichtet, gelesen wird mit ${n}.` : 'Eingerichtet mit Mistral. Dort ist inzwischen ein Guthaben nötig, OpenRouter ist kostenlos.';
+  $('kiB').textContent = istOR(cfg.key) ? 'Neu verbinden' : 'Mit OpenRouter verbinden'; $('kiB').classList.toggle('main', !auto);
 }
 const show = () => { const g = $('sA').value === 'github'; $('gGH').hidden = !g; $('gOD').hidden = g; };
 const act = {
-  set() { $('sA').value = cfg.art; $('sG').value = cfg.gh; $('sP').value = cfg.repo; $('sC').value = cfg.client; $('sO').value = cfg.link; $('sK').value = cfg.key; $('setE').textContent = ''; $('sR').textContent = home; $('sOut').hidden = $('sInv').hidden = !linked(); show(); $('set').showModal(); },
+  set() { $('sA').value = cfg.art; $('sG').value = cfg.gh; $('sP').value = cfg.repo; $('sC').value = cfg.client; $('sO').value = cfg.link; $('sK').value = cfg.key; $('setE').textContent = ''; $('gKI').hidden = false; $('sR').textContent = home; $('sOut').hidden = $('sInv').hidden = !linked(); show(); $('set').showModal(); },
   conn() { st[0] === 'anmelden' ? login() : act.set(); },
+  ki(b) { b.disabled = true; verbinden().catch(() => App.toast('Das hat nicht geklappt. Versuch es noch einmal.')).finally(() => { b.disabled = false; }); },
   async setSave() {
     const v = i => $(i).value.trim(), err = t => { $('setE').textContent = t; }, art = v('sA'), key = v('sK');
     if (key !== cfg.key) {
@@ -464,12 +515,12 @@ async function relink(moved) {
   ls.set('bilder', q);
 }
 function boot() {
-  hints(); state(...st); $('sA').addEventListener('change', show);
+  orBack = zurueck(); hints(); state(...st); $('sA').addEventListener('change', show);
   const m = location.hash.match(/^#einrichten-([\w-]+)$/);
   if (m) {
     history.replaceState(null, '', home + '#alle');
     try {
-      const o = JSON.parse(dec(m[1])); act.set(); $('sA').value = o.g ? 'github' : 'onedrive'; show();
+      const o = JSON.parse(dec(m[1])); act.set(); $('gKI').hidden = !!o.g; $('sA').value = o.g ? 'github' : 'onedrive'; show();
       if (o.g) { $('sG').value = String(o.g); $('sP').value = String(o.r || REPO); } else { $('sC').value = String(o.c || ''); $('sO').value = String(o.o || ''); }
       $('setE').textContent = 'Einladung erkannt. Tippe auf „Speichern und verbinden“' + (o.g ? '.' : ' und melde dich mit deinem Microsoft-Konto an.');
     } catch {}
@@ -485,7 +536,7 @@ function boot() {
   sync();
 }
 
-self.App = { act, boot, shared, draftDone, pend, answer, picture, hasKey: () => !!cfg.key, toast() {} };
+self.App = { act, boot, shared, draftDone, pend, answer, picture, hasKey: () => !!cfg.key, womit: () => gelesen, FREI, toast() {} };
 self.claude = {
   use: async n => ({ db, assets, sample, downloads: { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } } })[n] ?? null,
 };

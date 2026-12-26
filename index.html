@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#ffd23f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 <style>
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
 @font-face{font-family:Gabarito;src:url(fonts/gabarito-700.woff2) format('woff2');font-weight:600 700;font-display:swap}
@@ -141,7 +141,7 @@ dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weig
     <div class="drop"><button class="main" data-a="pick">Bilder oder Videos auswählen</button><p id="addHint"></p></div>
     <input type="file" id="addF" accept="image/*,video/*" multiple hidden><div class="th" id="addT"></div>
     <label>Text oder Link dazu<textarea id="addX" rows="4" placeholder="Rezepttext aus Webseite oder WhatsApp. Ein Link wird als Quelle gespeichert."></textarea></label>
-    <p id="kiAn" class="check" style="margin:0"><span style="flex:1 1 200px">Geht auch <b>automatisch</b>: einmal einen kostenlosen KI-Schlüssel eintragen.</span><button data-a="set">Einrichten</button></p>
+    <p id="kiAn" class="check" style="margin:0"><span style="flex:1 1 200px">Geht auch <b>automatisch</b> und kostenlos: einmal anmelden, danach liest die App selbst.</span><button data-a="ki">Verbinden</button></p>
     <ol class="cl" id="clH"><li>Unten auf <b>„An Claude schicken“</b> tippen, im Menü <b>Claude</b> wählen und die Nachricht dort absenden.</li><li>In Claude beim grauen Block auf <b>„Kopieren“</b> tippen.</li><li>Hierher zurück und auf <b>„Antwort einfügen“</b> tippen.</li></ol>
     <div class="alt"><button class="bare" data-a="fromClaude">Antwort einfügen</button><button class="bare" data-a="manual">Selbst eintippen</button></div>
     <p class="err" id="addE" role="alert"></p></div>
@@ -169,8 +169,10 @@ dialog .in{padding:22px;display:grid;gap:16px}dialog h2{font-size:30px;font-weig
   <label>Repository<input id="sP" autocomplete="off" spellcheck="false" placeholder="deinname/rezepte-daten"></label></div>
   <div id="gOD" style="display:grid;gap:12px"><label>Anwendungs-ID<input id="sC" autocomplete="off" spellcheck="false" placeholder="1a2b3c4d-1234-1234-1234-123456789abc"></label><p class="hint">Aus der App-Registrierung bei Microsoft. Weiterleitungsadresse dafür: <b id="sR" style="overflow-wrap:anywhere;user-select:all"></b></p>
   <label>Freigabelink des Ordners<input id="sO" type="url" autocomplete="off" placeholder="https://1drv.ms/f/…"></label><p class="hint">Nötig, wenn ihr verschiedene Microsoft-Konten habt. Leer lassen, wenn ihr dasselbe Konto benutzt.</p></div>
-  <h3>Automatisch auslesen</h3>
-  <label>KI-Schlüssel<input id="sK" type="password" autocomplete="off" placeholder="Schlüssel von Mistral"></label><p class="hint">Damit liest die App Bilder und Videos von selbst. Kostenlos bei <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener" style="color:var(--redink)">Mistral</a>. Er wird in eurem privaten Repository mitgespeichert, damit ihn das andere Gerät automatisch bekommt. Ein Claude-API-Schlüssel geht auch, kostet nach Verbrauch und bleibt auf diesem Gerät.</p>
+  <div id="gKI" style="display:grid;gap:12px"><h3>Automatisch auslesen</h3>
+  <p class="hint" id="kiS"></p><button type="button" data-a="ki" id="kiB" style="justify-self:start">Mit OpenRouter verbinden</button>
+  <p class="hint">Eine Anmeldung reicht für euch beide: Der Schlüssel liegt in eurem privaten Repository, das andere Gerät bekommt ihn von selbst. Anbieter kostenloser Modelle können eure Bilder zum Training nutzen. Teile also keine privaten Fotos.</p>
+  <details><summary>Eigenen Schlüssel eintragen</summary><label style="margin-top:10px">KI-Schlüssel<input id="sK" type="password" autocomplete="off" placeholder="sk-or-…, sk-ant-… oder Mistral"></label><p class="hint">Claude und Mistral rechnen nach Verbrauch ab. Ein Claude-Schlüssel bleibt nur auf diesem Gerät. Feld leeren schaltet das automatische Auslesen aus.</p></details></div>
   <p class="err" id="setE" role="alert" style="overflow-wrap:anywhere"></p></div>
   <div class="end"><button class="bare" data-a="close">Schließen</button><button data-a="setOut" id="sOut">Trennen</button><button data-a="setInv" id="sInv">Einladungslink kopieren</button><button class="main" data-a="setSave" id="sGo">Speichern und verbinden</button></div></dialog>
 <div id="toast" role="status" hidden></div>
@@ -412,7 +414,7 @@ async function fromClaude(t){
   showWait();
 }
 async function read(given){
-  const text=given?'':$('addX').value.trim(),err=t=>$('addE').textContent=t;err('');
+  const text=given?'':$('addX').value.trim(),err=t=>{$('addE').innerHTML=esc(t).replace(App.FREI,`<a href="https://${App.FREI}" target="_blank" rel="noopener" style="color:inherit">${App.FREI}</a>`)};err('');
   if(!given){
   if(!files.length&&!text)return err('Wähle zuerst ein Bild oder Video oder füge Text ein.');
   if(!App.hasKey())return toClaude();
@@ -427,9 +429,9 @@ async function read(given){
     const parts=given?given.p.parts:src.length?await pieces(orig):[];if(c.signal.aborted)return;
     const P=given?[]:packs(parts,lim?.images?.maxCount||4),got=new Set;let a=given?match(given.a,parts,src.map((_,i)=>i)):[],halt=null,split=false;
     $('busyP').textContent=P.length>1?`${P.length} Durchgänge, jeder dauert meist 10 bis 60 Sekunden. Lass die App so lange offen.`:'Das dauert meist 10 bis 60 Sekunden.';
-    for(const[k,b]of P.entries()){
+    for(let k=0;k<P.length;k++){const b=P[k];
       $('busyH').textContent=P.length>1?`Durchgang ${k+1} von ${P.length} wird gelesen`:src.length>1?`${src.length} Dateien werden gelesen`:'Rezept wird gelesen';
-      try{a.push(...await pass(b,k,P.length,k?'':text,c.signal));b.forEach(p=>got.add(p.i))}catch(e){if(!a.length||e?.code==='cancelled')throw e;halt=e;break}
+      try{a.push(...await pass(b,k,P.length,k?'':text,c.signal));b.forEach(p=>got.add(p.i))}catch(e){if(b.length>3&&([400,413].includes(e?.status)||e?.code==='invalid_json')){const h=Math.ceil(b.length/2);P.splice(k,1,b.slice(0,h),b.slice(h));k--;continue}if(!a.length||e?.code==='cancelled')throw e;halt=e;break}
     }
     if(P.length>1&&a.length>1&&!halt){$('busyH').textContent='Zusammengehöriges wird verbunden';try{a=await join(a,c.signal)}catch(e){if(e?.code==='cancelled')throw e;split=true}}
     if(!a.length)return err(App.hasKey()?'Darin war kein Rezept zu erkennen. Prüfe, ob Zutaten oder Schritte zu sehen sind, oder tippe es selbst ein.':'Darin war kein Rezept zu erkennen.');
@@ -439,7 +441,7 @@ async function read(given){
       const bilder=[];let cover=null;
       try{for(const i of x._nr)bilder.push(...await put(i));const d=x._foto&&await dish(x._foto);if(d)cover=await store(d,1000)}catch{imgFail=true}
       const id=newId();
-      await db.doc('rezepte/'+id).set({titel:str(x.titel,160),kategorie:KAT[x.kategorie]?x.kategorie:'Sonstiges',portionen:pos(x.portionen),einheit:str(x.einheit,40),zeit:pos(x.zeit),zutaten:arr(x.zutaten,120),schritte:arr(x.schritte,80).map(unnum),tags:arr(x.tags,8),notiz:str(x.notiz,4000),quelle:(a.length===1?link:'')||str(x.quelle,500)||link,bilder,cover,fav:false,pruefen:true,erstellt:Date.now()+n,geaendert:Date.now()});
+      await db.doc('rezepte/'+id).set({titel:str(x.titel,160),kategorie:KAT[x.kategorie]?x.kategorie:'Sonstiges',portionen:pos(x.portionen),einheit:str(x.einheit,40),zeit:pos(x.zeit),zutaten:arr(x.zutaten,120),schritte:arr(x.schritte,80).map(unnum),tags:arr(x.tags,8),notiz:str(x.notiz,4000),quelle:(a.length===1?link:'')||str(x.quelle,500)||link,bilder,cover,fav:false,pruefen:true,...(given?{}:{ki:App.womit()}),erstellt:Date.now()+n,geaendert:Date.now()});
       first??=id;n++;x._nr.forEach(i=>done.add(i));
     }
     const said=n>1?`${n} Rezepte gespeichert.`:'Gespeichert.';$('addX').value='';
@@ -552,7 +554,9 @@ async function start(s){
     const id=cur();if(id&&was&&shown===id&&R.get(id)===old)return;route();
   },()=>{clearTimeout(slow);$('msg').hidden=false;$('msg').textContent='Die Verbindung zu den Rezepten ist abgebrochen. Lade die Seite neu.'});
 }
-App.toast=toast;App.boot();$('add').addEventListener('close',()=>App.draftDone());if(!handy())$('clH').firstElementChild.innerHTML='Unten auf <b>„An Claude schicken“</b> klicken. Claude öffnet sich mit dem Auftrag. Dieselben Bilder dort hineinziehen und absenden.';
+App.toast=toast;App.entwurf=()=>$('add').open?{text:$('addX').value.trim(),files}:null;App.boot();$('add').addEventListener('close',()=>App.draftDone());if(!handy())$('clH').firstElementChild.innerHTML='Unten auf <b>„An Claude schicken“</b> klicken. Claude öffnet sich mit dem Auftrag. Dieselben Bilder dort hineinziehen und absenden.';
+// Meldungen stehen unter den Vorschaubildern: sichtbar machen
+new MutationObserver(()=>{if($('addE').textContent)setTimeout(()=>$('addE').scrollIntoView({block:'center'}),30)}).observe($('addE'),{childList:true});
 showWait();
 App.shared().then(async p=>{if(!p)return;if(App.answer(p.text)){App.draftDone();while(!db)await later(50);return fromClaude(p.text)}if(p.text)$('addX').value=p.text;if(!p.files?.length||!take(p.files))openAdd();const link=/^\s*https?:\/\/\S+\s*$/.test(p.text||'')||(p.text||'').length<200&&LINK.test(p.text||'');if(App.hasKey()&&(files.length||p.text&&!link)){while(!db)await later(50);read()}else if(App.hasKey()&&link)$('addE').textContent='Der Link ist gemerkt. Teile jetzt noch die Screenshots mit „Rezepte“, dann liest die App alles zusammen aus.'}).catch(()=>{});
 start({});

@@ -37,14 +37,17 @@ Unter Windows: In Edge oder Chrome auf das Installieren-Symbol in der Adressleis
 
 ## 5. Automatisch auslesen
 
-1. Auf https://console.mistral.ai registrieren und unter „API Keys“ einen Schlüssel erstellen. Der kostenlose Modus reicht, eine Kreditkarte ist nicht nötig.
-2. In der App unter „Einstellungen“ bei „KI-Schlüssel“ einfügen und speichern. Verbundene Geräte bekommen ihn beim nächsten Abgleich von selbst.
+1. In der App „Einstellungen“ öffnen und „Mit OpenRouter verbinden“ antippen.
+2. Bei OpenRouter ein kostenloses Konto anlegen oder anmelden und die Freigabe bestätigen. Eine Kreditkarte ist nicht nötig.
 
-Danach: Screenshots teilen, „Rezepte“ antippen, fertig. Mengen kurz prüfen, KI macht Fehler.
+Verbundene Geräte bekommen den Zugang beim nächsten Abgleich von selbst. Danach: Screenshots teilen, „Rezepte“ antippen, fertig. Mengen kurz prüfen, KI macht Fehler.
 
-Der Mistral-Schlüssel steht dafür in `einstellungen.json` im privaten Repository. Im kostenlosen Modus kann Mistral die Bilder zum Training nutzen, das lässt sich im Konto abschalten. Also keine privaten Fotos hineingeben.
+- Die App nutzt nur Modelle mit der Endung `:free`. Fällt eines aus, springt das nächste ein.
+- OpenRouter erlaubt ohne Guthaben etwa 50 Anfragen am Tag. Ein Rezept braucht meist eine bis drei.
+- Meldet die App, dass eine Freigabe fehlt: auf https://openrouter.ai/settings/privacy die kostenlosen Modelle erlauben, die Eingaben zum Training nutzen können. Also keine privaten Fotos hineingeben.
+- Der Schlüssel steht in `einstellungen.json` im privaten Repository. Widerrufen lässt er sich auf https://openrouter.ai/settings/keys.
 
-Ohne Schlüssel geht es über die Claude-App: „An Claude schicken“, dort den Block kopieren, zurück und „Antwort einfügen“. Ein Claude-API-Schlüssel (sk-ant-…) funktioniert ebenfalls und wird nach Verbrauch abgerechnet.
+Ohne OpenRouter geht es über die Claude-App: „An Claude schicken“, dort den Block kopieren, zurück und „Antwort einfügen“. Eigene Schlüssel von Claude (sk-ant-…) oder Mistral funktionieren ebenfalls und werden nach Verbrauch abgerechnet.
 
 ## Alternative: OneDrive statt GitHub
 
